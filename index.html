@@ -1219,7 +1219,7 @@
       logoCrop: { zoom: 1, x: 50, y: 50, rotate: 0 },
       heroUrl: 'https://images.unsplash.com/photo-1783125386389-8f90500d8bdc?auto=format&fit=crop&w=1400&q=80',
       heroCrop: { zoom: 1, x: 50, y: 50, rotate: 0 },
-      upiId: 'code-breakerkumar@fam',
+      upiId: 'zaykaheritage@okaxis',
       customQrUrl: '',
       qrCrop: { zoom: 1, x: 50, y: 50, rotate: 0 },
       acceptCash: true,
@@ -1524,9 +1524,26 @@
             renderCustomer();
           }
         }
+      } else if (evt.type === 'BILL_REQUESTED' && evt.billRequest) {
+        const t = state.tables.find(x => x.id === Number(evt.tableId));
+        if (t) t.billRequest = evt.billRequest;
+        if (evt.alarm && !state.alarms.some(a => a.id === evt.alarm.id)) {
+          state.alarms.unshift(evt.alarm);
+        }
+        persistAll();
+        if (state.route === 'admin') {
+          if (isLive) {
+            playSfx('alarm');
+            toast(`💰 Counter Bill: ${t?.name || 'Table'} — ₹${evt.billRequest.total}`, 'ok');
+            sendBrowserAlert(`Counter Bill — ${t?.name || 'Table'}`, `Collect ₹${evt.billRequest.total} (${evt.billRequest.method})`);
+          }
+          renderAdmin();
+        } else if (state.currentTableId === Number(evt.tableId)) {
+          renderCustomer();
+        }
       } else if (evt.type === 'PAYMENT_DONE' && evt.bill) {
         const t = state.tables.find(x => x.id === Number(evt.tableId));
-        if (t) t.orders = [];
+        if (t) { t.orders = []; t.billRequest = null; }
         if (!state.history.some(h => h.billNo === evt.bill.billNo)) {
           state.history.unshift(evt.bill);
         }
@@ -1538,6 +1555,11 @@
           }
           renderAdmin();
         } else if (state.currentTableId === Number(evt.tableId)) {
+          if (isLive) {
+            playSfx('order');
+            toast(`✅ Counter par payment complete! Aapka bill ready hai.`, 'ok');
+            openReceiptModal(evt.bill);
+          }
           renderCustomer();
         }
       } else if (evt.type === 'FEEDBACK_ADDED' && evt.feedback) {
@@ -2202,7 +2224,8 @@
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
             </div>
-            ${bill > 0 ? `<button data-settle-table="${t.id}" type="button" class="settle-table-btn w-full py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">Cash Received &amp; Close Table</button>` : ''}
+            ${t.billRequest ? `<div class="px-2.5 py-1.5 rounded-xl bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-extrabold text-center animate-pulse">🧾 Counter Bill Ready: ₹${t.billRequest.total} (${t.billRequest.method})</div>` : ''}
+            ${bill > 0 ? `<button data-settle-table="${t.id}" type="button" class="settle-table-btn w-full py-2 rounded-xl ${t.billRequest ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow' : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200'} text-xs font-bold">${t.billRequest ? `✅ Collect ₹${t.billRequest.total} &amp; Mark Paid` : 'Counter Payment Collect &amp; Close'}</button>` : ''}
           </div>`;
       }).join('') : `<div class="col-span-full py-8 text-center text-xs text-slate-400">Is filter me koi table nahi hai.</div>`;
 
@@ -2499,14 +2522,21 @@
           <div class="text-xs font-extrabold text-slate-900">Scan &amp; Pay ₹${grand} (PhonePe / GPay / Paytm)</div>
           ${qrHtml}
           <div class="text-xs text-slate-600 font-mono">${cfg.upiId}</div>
+          <div class="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">Payment ke baad Counter par dikhakar apna bill collect kar lein!</div>
         </div>`;
-        btn.textContent = `I Have Paid ₹${grand} — Get Receipt`;
+        btn.textContent = `Counter par Bill Verify Karein (₹${grand} UPI)`;
       } else if (state.payMethod === 'cash') {
-        body.innerHTML = `<p class="text-xs text-slate-700 text-center">Waiter aapke table par <strong>₹${grand} Cash</strong> collect karega ya aap counter par de sakte hain.</p>`;
-        btn.textContent = `Confirm Cash Payment (₹${grand})`;
+        body.innerHTML = `<div class="text-center space-y-1.5">
+          <div class="text-xs font-extrabold text-slate-900">Cash Payment at Counter</div>
+          <p class="text-xs text-slate-700">Kripya Counter par jaakar <strong>₹${grand} Cash</strong> pay karein aur apna bill collect kar lein.</p>
+        </div>`;
+        btn.textContent = `Counter par Bill Bhejein (₹${grand} Cash)`;
       } else if (state.payMethod === 'card') {
-        body.innerHTML = `<p class="text-xs text-slate-700 text-center">Counter POS machine par <strong>₹${grand}</strong> swipe karein ya table par card machine mangwayein.</p>`;
-        btn.textContent = `Confirm Card Payment (₹${grand})`;
+        body.innerHTML = `<div class="text-center space-y-1.5">
+          <div class="text-xs font-extrabold text-slate-900">Card Swipe at Counter</div>
+          <p class="text-xs text-slate-700">Kripya Counter POS machine par <strong>₹${grand}</strong> swipe karein aur apna bill collect kar lein.</p>
+        </div>`;
+        btn.textContent = `Counter par Bill Bhejein (₹${grand} Card)`;
       } else {
         body.innerHTML = `<div class="text-center space-y-1.5">
           <div class="text-xs font-extrabold text-emerald-700">${DEVELOPER_PAYMENT_GATEWAY.provider} Online Gateway Active</div>
@@ -2901,33 +2931,16 @@
       if (b) applyCouponCode(b.dataset.quickCpn);
     });
 
-    document.getElementById('btnConfirmPay').addEventListener('click', () => {
-      const t = getTable(state.currentTableId);
-      const { sub, discount, gst, rate, grand } = calcBillTotals();
-      const items = t.orders.filter(o => o.stage !== 'pending' && o.stage !== 'rejected').flatMap(o => o.items);
-      const methodLabel = state.payMethod === 'upi' ? 'Shop UPI QR' : state.payMethod === 'cash' ? 'Cash' : state.payMethod === 'card' ? 'Card Swipe' : DEVELOPER_PAYMENT_GATEWAY.provider;
-      const bill = {
-        billNo: 'INV-' + String(Math.floor(1000 + Math.random() * 9000)),
-        tableName: t.name, method: methodLabel, items, sub, discount, gst, rate, tip: state.tip, total: grand,
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      };
-      state.history.unshift(bill);
+    function openReceiptModal(bill) {
       state.lastReceipt = bill;
-      t.orders = [];
-      persistAll();
-      broadcastEvent({ type: 'PAYMENT_DONE', tableId: t.id, bill });
-      document.getElementById('payModal').classList.add('hidden');
-      playSfx('order');
       try { confetti({ particleCount: 70, spread: 60, origin: { y: 0.7 } }); } catch {}
-
-      // Populate Receipt
       const lw = document.getElementById('recLogoWrap');
       if (state.config.logoUrl) { document.getElementById('recLogoImg').src = state.config.logoUrl; lw.classList.remove('hidden'); } else lw.classList.add('hidden');
       document.getElementById('recGstin').textContent = state.config.gstin;
       document.getElementById('recFssai').textContent = state.config.fssai;
       document.getElementById('recMetaLeft').textContent = `${bill.billNo} • ${bill.tableName}`;
       document.getElementById('recMetaRight').textContent = `${bill.method} • ${bill.time}`;
-      document.getElementById('recItems').innerHTML = bill.items.map(i => `<div class="py-1.5 flex justify-between"><span>${i.qty}× ${i.name}</span><strong>₹${i.price * i.qty}</strong></div>`).join('');
+      document.getElementById('recItems').innerHTML = (bill.items || []).map(i => `<div class="py-1.5 flex justify-between"><span>${i.qty}× ${i.name}</span><strong>₹${i.price * i.qty}</strong></div>`).join('');
       document.getElementById('recTotals').innerHTML = `
         <div class="flex justify-between text-slate-600"><span>Subtotal</span><span>₹${bill.sub}</span></div>
         ${bill.discount ? `<div class="flex justify-between text-emerald-600 font-bold"><span>Discount</span><span>-₹${bill.discount}</span></div>` : ''}
@@ -2937,6 +2950,45 @@
       document.getElementById('feedbackBox').classList.add('hidden');
       document.querySelectorAll('.star-btn').forEach(s => s.classList.remove('text-amber-400'));
       document.getElementById('receiptModal').classList.remove('hidden');
+    }
+
+    document.getElementById('btnConfirmPay').addEventListener('click', () => {
+      const t = getTable(state.currentTableId);
+      const { sub, discount, gst, rate, grand } = calcBillTotals();
+      const items = t.orders.filter(o => o.stage !== 'pending' && o.stage !== 'rejected').flatMap(o => o.items);
+      const methodLabel = state.payMethod === 'upi' ? 'Shop UPI QR' : state.payMethod === 'cash' ? 'Cash (Counter)' : state.payMethod === 'card' ? 'Card (Counter)' : DEVELOPER_PAYMENT_GATEWAY.provider;
+
+      if (state.payMethod !== 'gateway') {
+        const req = { method: methodLabel, sub, discount, gst, rate, tip: state.tip, total: grand, requestedAt: Date.now() };
+        t.billRequest = req;
+        const alarm = {
+          id: 'al_' + Date.now(), tableId: t.id, tableName: t.name,
+          reason: `💰 Counter Bill Collect: ₹${grand} (${methodLabel})`,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        };
+        state.alarms.unshift(alarm);
+        persistAll();
+        broadcastEvent({ type: 'BILL_REQUESTED', tableId: t.id, billRequest: req, alarm });
+        document.getElementById('payModal').classList.add('hidden');
+        playSfx('pop');
+        toast(`Counter par bill bhej diya! Kripya ₹${grand} pay karke apna bill collect kar lein.`, 'ok');
+        renderCustomer();
+        return;
+      }
+
+      const bill = {
+        billNo: 'INV-' + String(Math.floor(1000 + Math.random() * 9000)),
+        tableName: t.name, method: methodLabel, items, sub, discount, gst, rate, tip: state.tip, total: grand,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+      state.history.unshift(bill);
+      t.orders = [];
+      t.billRequest = null;
+      persistAll();
+      broadcastEvent({ type: 'PAYMENT_DONE', tableId: t.id, bill });
+      document.getElementById('payModal').classList.add('hidden');
+      playSfx('order');
+      openReceiptModal(bill);
       renderCustomer();
     });
 
@@ -3073,10 +3125,30 @@
       const st = e.target.closest('.settle-table-btn');
       if (st) {
         const t = getTable(st.dataset.settleTable);
-        const total = tableBillSum(t.id);
-        state.history.unshift({ billNo: 'INV-' + String(Math.floor(1000 + Math.random() * 9000)), tableName: t.name, method: 'Cash (Counter)', total, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
-        t.orders = []; t.active = false;
-        persistAll(); playSfx('order'); toast(`${t.name} settled (₹${total}) & closed!`, 'ok'); renderAdmin();
+        const req = t.billRequest;
+        const sub = req ? req.sub : tableBillSum(t.id);
+        const discount = req ? (req.discount || 0) : 0;
+        const rate = req ? req.rate : (Number(state.config.gstRate) || 0);
+        const gst = req ? req.gst : Math.round(Math.max(0, sub - discount) * (rate / 100));
+        const tip = req ? (req.tip || 0) : 0;
+        const total = req ? req.total : (sub - discount + gst + tip);
+        const method = req ? req.method : 'Cash (Counter)';
+        const items = t.orders.filter(o => o.stage !== 'pending' && o.stage !== 'rejected').flatMap(o => o.items);
+        const bill = {
+          billNo: 'INV-' + String(Math.floor(1000 + Math.random() * 9000)),
+          tableName: t.name, method, items, sub, discount, gst, rate, tip, total,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        };
+        state.history.unshift(bill);
+        t.orders = [];
+        t.billRequest = null;
+        t.active = false;
+        t.openedAt = null;
+        state.alarms = state.alarms.filter(a => !(a.tableId === t.id && (a.reason || '').includes('Counter Bill')));
+        persistAll();
+        broadcastEvent({ type: 'PAYMENT_DONE', tableId: t.id, bill });
+        broadcastEvent({ type: 'TABLE_TOGGLE', tableId: t.id, active: false, clearOrders: true });
+        playSfx('order'); toast(`${t.name} counter bill collected (₹${bill.total}) & table closed!`, 'ok'); renderAdmin();
       }
     });
 

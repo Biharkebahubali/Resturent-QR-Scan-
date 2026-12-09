@@ -1183,12 +1183,12 @@
     };
 
     const DEFAULT_TABLES = [
-      { id: 1, name: 'Table 1', seats: 4, zone: 'Main Hall', active: true, orders: [] },
-      { id: 2, name: 'Table 2', seats: 4, zone: 'Main Hall', active: true, orders: [] },
-      { id: 3, name: 'Table 3', seats: 2, zone: 'Main Hall', active: false, orders: [] },
-      { id: 4, name: 'Table 4', seats: 6, zone: 'AC Cabin', active: false, orders: [] },
-      { id: 5, name: 'Table 5', seats: 4, zone: 'AC Cabin', active: false, orders: [] },
-      { id: 6, name: 'VIP 1', seats: 8, zone: 'VIP', active: false, orders: [] }
+      { id: 1, name: 'Table 1', seats: 4, zone: 'Main Hall', active: true, openedAt: Date.now(), orders: [] },
+      { id: 2, name: 'Table 2', seats: 4, zone: 'Main Hall', active: true, openedAt: Date.now(), orders: [] },
+      { id: 3, name: 'Table 3', seats: 2, zone: 'Main Hall', active: true, openedAt: Date.now(), orders: [] },
+      { id: 4, name: 'Table 4', seats: 6, zone: 'AC Cabin', active: true, openedAt: Date.now(), orders: [] },
+      { id: 5, name: 'Table 5', seats: 4, zone: 'AC Cabin', active: false, openedAt: null, orders: [] },
+      { id: 6, name: 'VIP 1', seats: 8, zone: 'VIP', active: false, openedAt: null, orders: [] }
     ];
 
     const DEFAULT_MENU = [
@@ -1258,12 +1258,22 @@
       waitlist: Array.isArray(saved?.waitlist) ? saved.waitlist : []
     };
 
+    function persistCart() {
+      try { localStorage.setItem(`zayka_cart_t${state.currentTableId}`, JSON.stringify(state.cart)); } catch (e) {}
+    }
+    function loadTableCart(tableId) {
+      try {
+        const c = JSON.parse(localStorage.getItem(`zayka_cart_t${tableId}`) || '[]');
+        return Array.isArray(c) ? c : [];
+      } catch { return []; }
+    }
     function persistAll() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           config: state.config, tables: state.tables, menu: state.menu,
           alarms: state.alarms, history: state.history, feedbacks: state.feedbacks, waitlist: state.waitlist
         }));
+        persistCart();
       } catch (e) {}
     }
 
@@ -1327,8 +1337,11 @@
       } catch (e) {}
     }
 
+    const seenEventIds = new Set();
     async function broadcastEvent(evt) {
-      const payload = { ...evt, sender: DEVICE_ID, ts: Date.now() };
+      const eid = 'ev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      const payload = { ...evt, eid, sender: DEVICE_ID, ts: Date.now() };
+      seenEventIds.add(eid);
       try { if (localBc) localBc.postMessage(payload); } catch (e) {}
       try {
         await fetch(`https://ntfy.sh/${LIVE_SYNC_CHANNEL}`, {
@@ -1341,20 +1354,27 @@
 
     function applyIncomingEvent(evt) {
       if (!evt || !evt.type || evt.sender === DEVICE_ID) return;
+      if (evt.eid) {
+        if (seenEventIds.has(evt.eid)) return;
+        seenEventIds.add(evt.eid);
+      }
+      const isLive = !evt.ts || (Date.now() - evt.ts < 20000);
 
       if (evt.type === 'NEW_ORDER' && evt.order) {
         let t = state.tables.find(x => x.id === Number(evt.tableId));
         if (!t) {
-          t = { id: Number(evt.tableId), name: evt.tableName || `Table ${evt.tableId}`, seats: 4, zone: 'Main Hall', active: true, orders: [] };
+          t = { id: Number(evt.tableId), name: evt.tableName || `Table ${evt.tableId}`, seats: 4, zone: 'Main Hall', active: true, openedAt: Date.now(), orders: [] };
           state.tables.push(t);
         }
         if (!t.orders.some(o => o.id === evt.order.id)) {
           t.orders.push(evt.order);
           persistAll();
           if (state.route === 'admin') {
-            playSfx('alarm');
-            toast(`🔔 New Order: ${t.name} (₹${evt.order.total})`, 'ok');
-            sendBrowserAlert(`New Order — ${t.name}`, `${evt.order.items.map(i => i.qty + 'x ' + i.name).join(', ')}`);
+            if (isLive) {
+              playSfx('alarm');
+              toast(`🔔 New Order: ${t.name} (₹${evt.order.total})`, 'ok');
+              sendBrowserAlert(`New Order — ${t.name}`, `${evt.order.items.map(i => i.qty + 'x ' + i.name).join(', ')}`);
+            }
             renderAdmin();
           } else if (state.currentTableId === t.id) {
             renderCustomer();
@@ -1373,9 +1393,11 @@
           state.alarms.unshift(evt.alarm);
           persistAll();
           if (state.route === 'admin') {
-            playSfx('alarm');
-            toast(`🚨 ${evt.alarm.tableName}: ${evt.alarm.reason}`, 'err');
-            sendBrowserAlert(`Waiter Call — ${evt.alarm.tableName}`, evt.alarm.reason);
+            if (isLive) {
+              playSfx('alarm');
+              toast(`🚨 ${evt.alarm.tableName}: ${evt.alarm.reason}`, 'err');
+              sendBrowserAlert(`Waiter Call — ${evt.alarm.tableName}`, evt.alarm.reason);
+            }
             renderAdmin();
           }
         }
@@ -1387,13 +1409,35 @@
         const t = state.tables.find(x => x.id === Number(evt.tableId));
         if (t) {
           t.active = Boolean(evt.active);
+          t.openedAt = t.active ? (t.openedAt || evt.ts || Date.now()) : null;
+          if (!t.active && evt.clearOrders) t.orders = [];
           persistAll();
           if (state.route === 'admin') renderAdmin();
           else if (state.currentTableId === t.id) {
-            playSfx('pop');
-            toast(t.active ? `${t.name} Chalu ho gaya!` : `${t.name} Band kar diya gaya.`, t.active ? 'ok' : 'info');
+            if (isLive) {
+              playSfx('pop');
+              toast(t.active ? `${t.name} Chalu ho gaya!` : `${t.name} Band kar diya gaya.`, t.active ? 'ok' : 'info');
+            }
             renderCustomer();
           }
+        }
+      } else if (evt.type === 'TABLE_ADDED' && evt.table) {
+        if (!state.tables.some(x => x.id === evt.table.id)) {
+          state.tables.push(evt.table);
+          persistAll();
+          if (state.route === 'admin') renderAdmin();
+          else renderCustomer();
+        }
+      } else if (evt.type === 'TABLE_DELETED') {
+        state.tables = state.tables.filter(x => x.id !== Number(evt.tableId));
+        persistAll();
+        if (state.route === 'admin') renderAdmin();
+        else renderCustomer();
+      } else if (evt.type === 'GUEST_ACTIVE') {
+        const t = state.tables.find(x => x.id === Number(evt.tableId));
+        if (t) {
+          t.guestOnlineAt = evt.ts || Date.now();
+          if (state.route === 'admin') renderAdmin();
         }
       } else if (evt.type === 'ORDER_STAGE') {
         const t = state.tables.find(x => x.id === Number(evt.tableId));
@@ -1403,8 +1447,10 @@
           persistAll();
           if (state.route === 'admin') renderAdmin();
           else if (state.currentTableId === t.id) {
-            playSfx('order');
-            toast(`Order ${o.id}: ${evt.stage.toUpperCase()}`, 'ok');
+            if (isLive) {
+              playSfx('order');
+              toast(`Order ${o.id}: ${evt.stage.toUpperCase()}`, 'ok');
+            }
             renderCustomer();
           }
         }
@@ -1416,8 +1462,10 @@
         }
         persistAll();
         if (state.route === 'admin') {
-          playSfx('order');
-          toast(`💰 Payment Received: ${evt.bill.tableName} (₹${evt.bill.total})`, 'ok');
+          if (isLive) {
+            playSfx('order');
+            toast(`💰 Payment Received: ${evt.bill.tableName} (₹${evt.bill.total})`, 'ok');
+          }
           renderAdmin();
         } else if (state.currentTableId === Number(evt.tableId)) {
           renderCustomer();
@@ -1428,6 +1476,28 @@
         if (state.route === 'admin') renderAdmin();
       } else if (evt.type === 'KITCHEN_TOGGLE') {
         state.config.isOpen = Boolean(evt.isOpen);
+        persistAll();
+        if (state.route === 'admin') renderAdmin();
+        else renderCustomer();
+      } else if (evt.type === 'CATS_UPDATED' && Array.isArray(evt.categories)) {
+        state.config.categories = evt.categories;
+        persistAll();
+        if (state.route === 'admin') renderAdmin();
+        else renderCustomer();
+      } else if (evt.type === 'DISH_UPSERT' && evt.dish) {
+        const idx = state.menu.findIndex(m => m.id === evt.dish.id);
+        if (idx >= 0) state.menu[idx] = evt.dish;
+        else state.menu.unshift(evt.dish);
+        persistAll();
+        if (state.route === 'admin') renderAdmin();
+        else renderCustomer();
+      } else if (evt.type === 'DISH_DELETED') {
+        state.menu = state.menu.filter(m => m.id !== evt.dishId);
+        persistAll();
+        if (state.route === 'admin') renderAdmin();
+        else renderCustomer();
+      } else if (evt.type === 'SHOP_CONFIG_UPDATED' && evt.patch) {
+        Object.assign(state.config, evt.patch);
         persistAll();
         if (state.route === 'admin') renderAdmin();
         else renderCustomer();
@@ -1456,7 +1526,7 @@
 
       // Cross-device real-time SSE stream via ntfy.sh
       try {
-        const es = new EventSource(`https://ntfy.sh/${LIVE_SYNC_CHANNEL}/sse`);
+        const es = new EventSource(`https://ntfy.sh/${LIVE_SYNC_CHANNEL}/sse?since=12h`);
         es.onopen = () => updateSyncBadge(true);
         es.onerror = () => updateSyncBadge(false);
         es.onmessage = (e) => {
@@ -1989,8 +2059,9 @@
               <div>
                 <h4 class="text-base font-extrabold text-slate-900">${escHtml(t.name)}</h4>
                 <div class="text-[11px] font-semibold ${hasAlert ? 'text-red-600' : t.active ? 'text-emerald-600' : 'text-slate-400'}">
-                  ${hasAlert ? '● Service / Confirm Needed' : t.active ? '● Occupied (ON)' : '● Available (OFF)'} • ${t.seats} Seats
+                  ${hasAlert ? '● Service / Confirm Needed' : t.active ? '● Active (ON)' : '● Closed (OFF)'} • ${t.seats} Seats${t.openedAt ? ` • ${Math.max(1, Math.floor((Date.now() - t.openedAt) / 60000))}m` : ''}
                 </div>
+                ${t.guestOnlineAt && (Date.now() - t.guestOnlineAt < 600000) ? '<div class="text-[10px] font-bold text-blue-600">📱 Guest Online on Menu</div>' : ''}
                 <div class="text-[11px] text-slate-400">${escHtml(t.zone)}</div>
               </div>
               <!-- Modern Toggle Switch -->
@@ -2822,17 +2893,21 @@
       const name = document.getElementById('newTableName').value.trim() || `Table ${nextId}`;
       const seats = Number(document.getElementById('newTableSeats').value) || 4;
       const zone = document.getElementById('newTableZone').value || 'Main Hall';
-      state.tables.push({ id: nextId, name, seats, zone, active: false, orders: [] });
+      const newTbl = { id: nextId, name, seats, zone, active: true, openedAt: Date.now(), orders: [] };
+      state.tables.push(newTbl);
       document.getElementById('newTableName').value = '';
-      persistAll(); playSfx('order'); toast(`${name} added!`, 'ok'); renderAdmin();
+      persistAll(); broadcastEvent({ type: 'TABLE_ADDED', table: newTbl }); playSfx('order'); toast(`${name} added!`, 'ok'); renderAdmin();
     });
 
     document.getElementById('adminTablesGrid').addEventListener('click', (e) => {
       const tog = e.target.closest('.tog-table-btn');
       if (tog) {
         const t = getTable(tog.dataset.togTable);
-        t.active = !t.active; persistAll(); playSfx('pop');
-        broadcastEvent({ type: 'TABLE_TOGGLE', tableId: t.id, active: t.active });
+        t.active = !t.active;
+        t.openedAt = t.active ? Date.now() : null;
+        if (!t.active) t.orders = [];
+        persistAll(); playSfx('pop');
+        broadcastEvent({ type: 'TABLE_TOGGLE', tableId: t.id, active: t.active, clearOrders: !t.active });
         toast(`${t.name} ${t.active ? 'CHALU (ON)' : 'BAND (OFF)'}`, t.active ? 'ok' : 'info');
         renderAdmin(); return;
       }
@@ -2843,7 +2918,7 @@
         const t = getTable(id);
         if (tableBillSum(id) > 0) { toast('Is table par unpaid bill hai! Pehle close karein.', 'err'); return; }
         state.tables = state.tables.filter(x => x.id !== id);
-        persistAll(); playSfx('click'); toast(`${t.name} removed.`, 'info'); renderAdmin(); return;
+        persistAll(); broadcastEvent({ type: 'TABLE_DELETED', tableId: id }); playSfx('click'); toast(`${t.name} removed.`, 'info'); renderAdmin(); return;
       }
       const qr = e.target.closest('.qr-table-btn');
       if (qr) {
@@ -2920,7 +2995,7 @@
       if (!Array.isArray(state.config.categories)) state.config.categories = [...DEFAULT_RESTAURANT_CONFIG.categories];
       if (state.config.categories.some(c => c.toLowerCase() === name.toLowerCase())) { toast('Ye category pehle se hai!', 'err'); return; }
       state.config.categories.push(name); inp.value = '';
-      persistAll(); playSfx('order'); toast(`Category "${name}" added!`, 'ok'); renderAdmin();
+      persistAll(); broadcastEvent({ type: 'CATS_UPDATED', categories: state.config.categories }); playSfx('order'); toast(`Category "${name}" added!`, 'ok'); renderAdmin();
     });
     document.getElementById('adminCategoryList').addEventListener('click', (e) => {
       const ren = e.target.closest('.ren-cat-btn');
@@ -2930,7 +3005,7 @@
         if (!next || !next.trim() || next.trim() === old) return;
         state.config.categories[idx] = next.trim();
         state.menu.forEach(m => { if (m.category === old) m.category = next.trim(); });
-        persistAll(); playSfx('pop'); renderAdmin(); return;
+        persistAll(); broadcastEvent({ type: 'CATS_UPDATED', categories: state.config.categories }); playSfx('pop'); renderAdmin(); return;
       }
       const del = e.target.closest('.del-cat-btn');
       if (del) {
@@ -2938,7 +3013,7 @@
         const idx = Number(del.dataset.delCat), removed = state.config.categories.splice(idx, 1)[0];
         const fb = state.config.categories[0];
         state.menu.forEach(m => { if (m.category === removed) m.category = fb; });
-        persistAll(); playSfx('click'); toast(`Removed "${removed}"`, 'info'); renderAdmin();
+        persistAll(); broadcastEvent({ type: 'CATS_UPDATED', categories: state.config.categories }); playSfx('click'); toast(`Removed "${removed}"`, 'info'); renderAdmin();
       }
     });
 
@@ -2977,13 +3052,16 @@
       const price = Number(document.getElementById('newDishPrice').value);
       if (!name || !price || price < 1) { toast('Dish ka naam aur price daalein!', 'err'); return; }
       const imgUrl = document.getElementById('newDishImgUrl').value.trim() || pendingDishUpload || '';
-      state.menu.unshift({
+      const newDishObj = {
         id: 'd' + Date.now(), name, nameHi: name, category: document.getElementById('newDishCat').value,
         price, veg: document.getElementById('newDishVeg').value === 'true', jain: false, bestseller: false,
         prep: 12, inStock: true, emoji: '🍽️', grad: 'from-orange-500 to-amber-500',
         desc: document.getElementById('newDishDesc').value.trim() || 'Freshly crafted chef special.',
-        imgUrl, crop: { ...pendingDishCrop }
-      });
+        imgUrl: imgUrl.startsWith('data:') ? '' : imgUrl, crop: { ...pendingDishCrop }
+      };
+      if (imgUrl.startsWith('data:')) newDishObj.imgUrl = imgUrl;
+      state.menu.unshift(newDishObj);
+      broadcastEvent({ type: 'DISH_UPSERT', dish: { ...newDishObj, imgUrl: newDishObj.imgUrl.startsWith('data:') ? '' : newDishObj.imgUrl } });
       pendingDishUpload = ''; pendingDishCrop = { zoom: 1, x: 50, y: 50, rotate: 0 };
       ['newDishName', 'newDishPrice', 'newDishDesc', 'newDishImgUrl', 'newDishPhoto'].forEach(id => { document.getElementById(id).value = ''; });
       renderAdminLivePreview('prevNewDishBox', 'prevNewDishStatus', '', pendingDishCrop, { cropBtnId: 'btnCropNewDish', clearBtnId: 'btnClearNewDish' });
@@ -3006,7 +3084,7 @@
       const id = uinp.dataset.imgId, d = state.menu.find(x => x.id === id); if (!d) return;
       clearTimeout(dishUrlTimer);
       dishUrlTimer = setTimeout(() => {
-        const val = uinp.value.trim(); d.imgUrl = val; d.crop = { zoom: 1, x: 50, y: 50, rotate: 0 }; persistAll();
+        const val = uinp.value.trim(); d.imgUrl = val; d.crop = { zoom: 1, x: 50, y: 50, rotate: 0 }; persistAll(); broadcastEvent({ type: 'DISH_UPSERT', dish: d });
         const thumb = document.getElementById(`dishThumb_${id}`), badge = document.getElementById(`dishImgSt_${id}`);
         const row = uinp.closest('.py-3\\.5'), cropBtn = row?.querySelector('.crop-dish-btn'), clrBtn = row?.querySelector('.clr-dish-btn');
         if (!val) {
@@ -3031,7 +3109,7 @@
 
     document.getElementById('adminMenuList').addEventListener('change', (e) => {
       const pinp = e.target.closest('.p-inp');
-      if (pinp) { const d = state.menu.find(x => x.id === pinp.dataset.pId); if (d) { d.price = Math.max(1, Number(pinp.value) || d.price); persistAll(); toast(`${d.name} → ₹${d.price}`, 'ok'); } return; }
+      if (pinp) { const d = state.menu.find(x => x.id === pinp.dataset.pId); if (d) { d.price = Math.max(1, Number(pinp.value) || d.price); persistAll(); broadcastEvent({ type: 'DISH_UPSERT', dish: { ...d, imgUrl: (d.imgUrl||'').startsWith('data:') ? '' : d.imgUrl } }); toast(`${d.name} → ₹${d.price}`, 'ok'); } return; }
       const up = e.target.closest('.dish-up-inp');
       if (up) {
         const f = up.files?.[0], d = state.menu.find(x => x.id === up.dataset.upId); if (!f || !d) return;
@@ -3040,8 +3118,8 @@
     });
 
     document.getElementById('adminMenuList').addEventListener('click', (e) => {
-      const sb = e.target.closest('.s-btn'); if (sb) { const d = state.menu.find(x => x.id === sb.dataset.sId); if (d) { d.inStock = !d.inStock; persistAll(); playSfx('click'); renderAdmin(); } return; }
-      const db = e.target.closest('.del-btn'); if (db) { state.menu = state.menu.filter(x => x.id !== db.dataset.delId); persistAll(); playSfx('click'); toast('Dish removed.', 'info'); renderAdmin(); return; }
+      const sb = e.target.closest('.s-btn'); if (sb) { const d = state.menu.find(x => x.id === sb.dataset.sId); if (d) { d.inStock = !d.inStock; persistAll(); broadcastEvent({ type: 'DISH_UPSERT', dish: { ...d, imgUrl: (d.imgUrl||'').startsWith('data:') ? '' : d.imgUrl } }); playSfx('click'); renderAdmin(); } return; }
+      const db = e.target.closest('.del-btn'); if (db) { const did = db.dataset.delId; state.menu = state.menu.filter(x => x.id !== did); persistAll(); broadcastEvent({ type: 'DISH_DELETED', dishId: did }); playSfx('click'); toast('Dish removed.', 'info'); renderAdmin(); return; }
       const clr = e.target.closest('.clr-dish-btn'); if (clr) { const d = state.menu.find(x => x.id === clr.dataset.clrId); if (d) { d.imgUrl = ''; d.crop = { zoom: 1, x: 50, y: 50, rotate: 0 }; persistAll(); renderAdmin(); } return; }
       const cb = e.target.closest('.crop-dish-btn');
       if (cb) {
@@ -3088,7 +3166,7 @@
       d.desc = document.getElementById('editDishDesc').value.trim() || d.desc;
       d.jain = document.getElementById('editDishJain').checked;
       d.bestseller = document.getElementById('editDishBest').checked;
-      persistAll(); closeEditDish(); playSfx('order'); toast(`${d.name} updated!`, 'ok'); renderAdmin();
+      persistAll(); broadcastEvent({ type: 'DISH_UPSERT', dish: { ...d, imgUrl: (d.imgUrl||'').startsWith('data:') ? '' : d.imgUrl } }); closeEditDish(); playSfx('order'); toast(`${d.name} updated!`, 'ok'); renderAdmin();
     });
 
     // COUPONS & OFFER BANNER
@@ -3187,7 +3265,14 @@
       c.fssai = document.getElementById('cfgFssai').value.trim() || DEFAULT_RESTAURANT_CONFIG.fssai;
       c.gstRate = Math.min(28, Math.max(0, Number(document.getElementById('cfgGstRate').value) || 0));
       c.siteUrl = document.getElementById('cfgSiteUrl').value.trim() || DEFAULT_RESTAURANT_CONFIG.siteUrl;
-      persistAll(); syncUniversalEverywhere(); renderAdmin(); playSfx('order'); toast('Saved everywhere!', 'ok');
+      persistAll();
+      broadcastEvent({ type: 'SHOP_CONFIG_UPDATED', patch: {
+        name: c.name, phone: c.phone, tagline: c.tagline, address: c.address, gstin: c.gstin, fssai: c.fssai,
+        gstRate: c.gstRate, brandColor: c.brandColor, upiId: c.upiId, customOfferText: c.customOfferText,
+        logoUrl: (c.logoUrl||'').startsWith('data:') ? '' : c.logoUrl,
+        heroUrl: (c.heroUrl||'').startsWith('data:') ? '' : c.heroUrl
+      }});
+      syncUniversalEverywhere(); renderAdmin(); playSfx('order'); toast('Saved everywhere!', 'ok');
     });
 
     document.getElementById('btnSaveUpiCfg').addEventListener('click', () => {
@@ -3253,8 +3338,12 @@
       const params = new URLSearchParams(window.location.search);
       const tParam = Number(params.get('table'));
       if (tParam && state.tables.some(t => t.id === tParam)) state.currentTableId = tParam;
+      state.cart = loadTableCart(state.currentTableId);
       syncUniversalEverywhere();
       startLiveSyncListener();
+      if (window.location.hash !== '#admin') {
+        broadcastEvent({ type: 'GUEST_ACTIVE', tableId: state.currentTableId });
+      }
       let hasSession = false;
       try {
         hasSession = sessionStorage.getItem('zayka_admin_ok') === '1';

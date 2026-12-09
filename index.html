@@ -147,16 +147,17 @@
           <div class="text-xs sm:text-sm"><strong>Kitchen abhi band hai.</strong> Aap menu dekh sakte hain — ordering jaldi shuru hogi!</div>
         </div>
 
-        <!-- Live Order Progress Tracker -->
+        <!-- Live Order Progress Tracker (Waiter Confirm -> Accepted -> Cooking -> Served -> Pay) -->
         <section id="custOrderTracker" class="hidden bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-slate-900">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>Live Kitchen Order Status</span>
+              <span id="custOrderDot" class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+              <span>Live Order Status</span>
             </div>
             <span id="custOrderMeta" class="text-xs font-bold text-brand"></span>
           </div>
-          <div id="custOrderSteps" class="grid grid-cols-3 gap-2 text-center"></div>
+          <div id="custOrderSteps" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center"></div>
+          <div id="custOrderBanner" class="rounded-xl px-3 py-2.5 text-xs font-semibold flex flex-wrap items-center justify-between gap-2"></div>
         </section>
 
         <!-- Search + Categories + Dietary Filters -->
@@ -178,7 +179,7 @@
             <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Menu</h2>
             <span id="custMenuCount" class="text-xs font-semibold text-slate-500">0 items</span>
           </div>
-          <div id="custMenuGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+          <div id="custMenuGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4"></div>
         </section>
       </div>
     </main>
@@ -322,6 +323,9 @@
           <button id="btnTestAlarm" type="button" title="Test Waiter Bell Sound" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 inline-flex items-center gap-1">
             <i data-lucide="bell" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Test Bell</span>
           </button>
+          <button id="btnLockAdminNow" type="button" title="Lock Admin Screen" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white inline-flex items-center gap-1">
+            <i data-lucide="lock" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Lock</span>
+          </button>
           <button id="btnTopLiveMenu" type="button" class="lg:hidden px-3 py-1.5 rounded-xl bg-brand text-white text-xs font-bold">Menu</button>
         </div>
       </header>
@@ -374,6 +378,18 @@
           </div>
         </section>
 
+        <!-- Live Pending Order Confirmation Strip (Waiter/Counter Confirms with Guest First!) -->
+        <section id="adminPendingOrderBanner" class="hidden rounded-2xl bg-amber-50 border-2 border-amber-400 p-4 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-amber-900 font-extrabold text-sm">
+              <i data-lucide="bell-ring" class="w-4 h-4 text-amber-600 animate-bounce"></i>
+              <span>NEW ORDER WAITING FOR WAITER CONFIRMATION</span>
+            </div>
+            <span class="text-[11px] font-bold text-amber-800">Table par confirm karke Accept dabayein</span>
+          </div>
+          <div id="adminPendingOrderList" class="space-y-2"></div>
+        </section>
+
         <!-- Live Waiter Call Alert Strip -->
         <section id="adminAlarmBanner" class="hidden rounded-2xl bg-red-50 border-2 border-red-400 p-4 space-y-2.5 shadow-sm">
           <div class="flex items-center justify-between">
@@ -417,8 +433,34 @@
             </button>
           </div>
 
+          <!-- Table Floor Filter Pills -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div id="adminTableFilterPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+            <span class="text-[11px] font-semibold text-slate-500">Toggle switch se table turant ON / OFF karein</span>
+          </div>
+
           <!-- Table Cards Grid -->
-          <div id="adminTablesGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+          <div id="adminTablesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"></div>
+
+          <!-- Waiting List / Queue Token System -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Waiting Queue &amp; Table Tokens</h3>
+                <p class="text-xs text-slate-500">Jab saari tables full hon, bahar ke guests ko Token No. dein aur seat hote hi 1-click me Clear karein.</p>
+              </div>
+              <span id="waitlistCountBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">0 Waiting</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <input id="wlGuestName" type="text" placeholder="Guest Name (e.g. Rahul)" class="flex-1 min-w-[140px] px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm" />
+              <input id="wlPartySize" type="number" min="1" max="20" value="4" placeholder="Guests" class="w-20 px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm" />
+              <input id="wlPhone" type="tel" placeholder="Phone (optional)" class="w-36 px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm" />
+              <button id="btnAddWaitlist" type="button" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1">
+                <i data-lucide="ticket" class="w-3.5 h-3.5"></i><span>Issue Token</span>
+              </button>
+            </div>
+            <div id="adminWaitlistList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+          </div>
         </section>
 
         <!-- ==================== TAB 2: KITCHEN ORDERS & REVENUE ==================== -->
@@ -441,6 +483,11 @@
                   <button id="btnExportCsv" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Export CSV</button>
                 </div>
                 <div id="revenueBreakdown" class="space-y-2.5 text-xs"></div>
+              </div>
+
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-2.5">
+                <h3 class="text-sm font-extrabold text-slate-900">Top Selling Dishes Today</h3>
+                <div id="topDishesList" class="space-y-2 text-xs text-slate-500">Abhi sales data nahi hai.</div>
               </div>
 
               <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-2.5">
@@ -826,8 +873,17 @@
           <span id="mDishPrice" class="text-lg font-extrabold text-brand shrink-0"></span>
         </div>
         <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Add-ons / Extras (Optional)</label>
+          <div class="grid grid-cols-2 gap-2 text-xs" id="mDishAddons">
+            <label class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><span class="font-semibold">Extra Cheese</span><span class="font-bold text-brand">+₹30 <input type="checkbox" value="Extra Cheese" data-price="30" class="addon-chk ml-1 accent-orange-600" /></span></label>
+            <label class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><span class="font-semibold">Extra Butter</span><span class="font-bold text-brand">+₹20 <input type="checkbox" value="Extra Butter" data-price="20" class="addon-chk ml-1 accent-orange-600" /></span></label>
+            <label class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><span class="font-semibold">Mint Raita</span><span class="font-bold text-brand">+₹25 <input type="checkbox" value="Mint Raita" data-price="25" class="addon-chk ml-1 accent-orange-600" /></span></label>
+            <label class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><span class="font-semibold">Spicy Tadka</span><span class="font-bold text-emerald-600">Free <input type="checkbox" value="Spicy Tadka" data-price="0" class="addon-chk ml-1 accent-orange-600" /></span></label>
+          </div>
+        </div>
+        <div>
           <label class="block text-xs font-bold text-slate-700 mb-1.5">Cooking Note (Optional)</label>
-          <input id="mDishNote" type="text" placeholder="e.g. Kam teekha, Bina pyaaz-lahsun, Extra butter..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-orange-500" />
+          <input id="mDishNote" type="text" placeholder="e.g. Kam teekha, Bina pyaaz-lahsun..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-orange-500" />
         </div>
         <button id="btnAddCustomized" type="button" class="w-full py-3 rounded-xl bg-brand text-white text-sm font-bold shadow">Add to Cart</button>
       </div>
@@ -873,12 +929,17 @@
         <button id="btnCloseCartModal" type="button" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <div id="cartItemsList" class="py-3 space-y-2.5 overflow-y-auto flex-1"></div>
+      <div id="cartUpsellWrap" class="hidden py-2.5 border-t border-slate-100 space-y-1.5">
+        <div class="text-[11px] font-extrabold text-slate-700 uppercase tracking-wide">Frequently Ordered Together</div>
+        <div id="cartUpsellList" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+      </div>
       <div class="pt-3 border-t border-slate-100 space-y-3">
         <div class="flex justify-between text-sm font-bold text-slate-900">
           <span>Order Subtotal</span>
           <span id="cartSubVal">₹0</span>
         </div>
-        <button id="btnSendOrder" type="button" class="w-full py-3 rounded-xl bg-brand text-white text-sm font-bold shadow">Confirm &amp; Send to Kitchen</button>
+        <div class="text-[11px] text-slate-500 text-center">Abhi payment nahi karna hai — khana khane ke baad pay karein!</div>
+        <button id="btnSendOrder" type="button" class="w-full py-3 rounded-xl bg-brand text-white text-sm font-bold shadow">Send Order (Waiter Aake Confirm Karega)</button>
       </div>
     </div>
   </div>
@@ -1163,6 +1224,7 @@
       isAdminAuth: false,
       adminTab: 'tables',
       adminMenuCat: 'All',
+      adminTableFilter: 'all',
       loginFails: 0,
       loginLockUntil: 0,
       lang: 'en',
@@ -1184,14 +1246,15 @@
       menu: Array.isArray(saved?.menu) && saved.menu.length ? saved.menu : DEFAULT_MENU.map(d => ({ ...d })),
       alarms: Array.isArray(saved?.alarms) ? saved.alarms : [],
       history: Array.isArray(saved?.history) ? saved.history : [],
-      feedbacks: Array.isArray(saved?.feedbacks) ? saved.feedbacks : []
+      feedbacks: Array.isArray(saved?.feedbacks) ? saved.feedbacks : [],
+      waitlist: Array.isArray(saved?.waitlist) ? saved.waitlist : []
     };
 
     function persistAll() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           config: state.config, tables: state.tables, menu: state.menu,
-          alarms: state.alarms, history: state.history, feedbacks: state.feedbacks
+          alarms: state.alarms, history: state.history, feedbacks: state.feedbacks, waitlist: state.waitlist
         }));
       } catch (e) {}
     }
@@ -1237,6 +1300,10 @@
     // 4. IMAGE CROP STYLE & LIVE PREVIEW HELPERS
     // =========================================================================
     let loadedLogoImg = null;
+
+    function escHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
 
     function cropStyleStr(crop) {
       const c = crop || { zoom: 1, x: 50, y: 50, rotate: 0 };
@@ -1437,7 +1504,9 @@
     function tableBillSum(tableId) {
       const t = getTable(tableId);
       if (!t) return 0;
-      return t.orders.reduce((s, o) => s + o.total, 0);
+      return t.orders
+        .filter(o => o.stage !== 'pending' && o.stage !== 'rejected')
+        .reduce((s, o) => s + o.total, 0);
     }
 
     function calcBillTotals() {
@@ -1493,17 +1562,54 @@
       activeEl.classList.remove('hidden');
       callBtn.classList.remove('hidden');
 
-      // Live Order Tracker
+      // Live 4-Step Order Tracker
       const tracker = document.getElementById('custOrderTracker');
       if (t.orders.length) {
         tracker.classList.remove('hidden');
         const latest = t.orders[t.orders.length - 1];
         document.getElementById('custOrderMeta').textContent = `${t.orders.length} Order(s) • ${latest.id}`;
-        const steps = [{ k: 'placed', l: '1. Received' }, { k: 'cooking', l: '2. Cooking' }, { k: 'served', l: '3. Served' }];
-        const idx = steps.findIndex(s => s.k === latest.stage);
-        document.getElementById('custOrderSteps').innerHTML = steps.map((s, i) => `
-          <div class="py-2 px-2 rounded-xl text-xs font-bold border ${i <= idx ? 'bg-emerald-50 border-emerald-400 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-400'}">${s.l}</div>
-        `).join('');
+        const steps = [
+          { k: 'pending',  l: '1. Waiter Confirm' },
+          { k: 'accepted', l: '2. Accepted' },
+          { k: 'cooking',  l: '3. Cooking' },
+          { k: 'served',   l: '4. Served' }
+        ];
+        const stageKey = latest.stage === 'placed' ? 'accepted' : latest.stage;
+        const idx = steps.findIndex(s => s.k === stageKey);
+        const dot = document.getElementById('custOrderDot');
+        const banner = document.getElementById('custOrderBanner');
+
+        if (stageKey === 'rejected') {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-red-500';
+          document.getElementById('custOrderSteps').innerHTML = `<div class="col-span-full py-2 px-3 rounded-xl text-xs font-bold bg-red-50 border border-red-200 text-red-700">Order Cancel / Reject ho gaya</div>`;
+          banner.className = 'rounded-xl px-3 py-2.5 text-xs font-semibold bg-red-50 text-red-700 border border-red-200';
+          banner.innerHTML = `<span>Waiter confirmation par ye order cancel ho gaya. Aap naya order kar sakte hain.</span>`;
+        } else {
+          dot.className = stageKey === 'pending' ? 'w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse' : 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse';
+          document.getElementById('custOrderSteps').innerHTML = steps.map((s, i) => `
+            <div class="py-2 px-2 rounded-xl text-xs font-bold border ${
+              i <= idx
+                ? (stageKey === 'pending' && i === 0 ? 'bg-amber-50 border-amber-400 text-amber-800' : 'bg-emerald-50 border-emerald-400 text-emerald-700')
+                : 'bg-slate-50 border-slate-200 text-slate-400'
+            }">${s.l}</div>
+          `).join('');
+
+          if (stageKey === 'pending') {
+            banner.className = 'rounded-xl px-3 py-2.5 text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200 flex flex-wrap items-center justify-between gap-2';
+            banner.innerHTML = `<span>Message bhej diya gaya hai! <strong>Waiter aake confirm karega</strong> ki aapko ye order chahiye, tab kitchen me banega.</span>
+              <button data-cancel-pending="${latest.id}" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 text-[11px] font-bold hover:bg-amber-100">Cancel Order</button>`;
+          } else if (stageKey === 'accepted') {
+            banner.className = 'rounded-xl px-3 py-2.5 text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200';
+            banner.innerHTML = `<span>✓ Order Accepted! Aapka khana jaldi kitchen me banana shuru hoga.</span>`;
+          } else if (stageKey === 'cooking') {
+            banner.className = 'rounded-xl px-3 py-2.5 text-xs font-semibold bg-orange-50 text-orange-800 border border-orange-200';
+            banner.innerHTML = `<span>👨‍🍳 Chef aapka khana garma-garam taiyaar kar rahe hain!</span>`;
+          } else {
+            banner.className = 'rounded-xl px-3 py-2.5 text-xs font-semibold bg-emerald-50 text-emerald-900 border border-emerald-300 flex flex-wrap items-center justify-between gap-2';
+            banner.innerHTML = `<span>🍽️ Khana serve ho gaya! Khana khane ke baad bill pay karein &amp; feedback dein.</span>
+              <button id="btnTrackerPayNow" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs">Pay Bill &amp; Rate Us</button>`;
+          }
+        }
       } else tracker.classList.add('hidden');
 
       // Dynamic Categories
@@ -1539,39 +1645,36 @@
 
       document.getElementById('custMenuCount').textContent = `${list.length} items`;
       document.getElementById('custMenuGrid').innerHTML = list.length ? list.map(d => {
-        const title = state.lang === 'hi' && d.nameHi ? d.nameHi : d.name;
+        const title = escHtml(state.lang === 'hi' && d.nameHi ? d.nameHi : d.name);
         const inCart = state.cart.filter(c => c.dishId === d.id).reduce((s, c) => s + c.qty, 0);
         return `
           <article class="dish-card-3d bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col shadow-xs ${d.inStock ? '' : 'opacity-60'}">
-            <div data-open-dish="${d.id}" class="dish-img-wrap relative h-44 overflow-hidden cursor-pointer bg-orange-50">
+            <div data-open-dish="${d.id}" class="dish-img-wrap relative aspect-[4/3] overflow-hidden cursor-pointer bg-orange-50">
               ${renderDishVisualHtml(d)}
-              <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
-                <span class="w-5 h-5 rounded bg-white/95 flex items-center justify-center shadow-xs border ${d.veg ? 'border-emerald-600' : 'border-red-600'}">
-                  <span class="w-2.5 h-2.5 rounded-full ${d.veg ? 'bg-emerald-600' : 'bg-red-600'}"></span>
+              <div class="absolute top-2 left-2 flex items-center gap-1">
+                <span class="w-4 h-4 sm:w-5 sm:h-5 rounded bg-white/95 flex items-center justify-center shadow-xs border ${d.veg ? 'border-emerald-600' : 'border-red-600'}">
+                  <span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full ${d.veg ? 'bg-emerald-600' : 'bg-red-600'}"></span>
                 </span>
-                ${d.bestseller ? `<span class="px-2 py-0.5 rounded-full bg-orange-600 text-white text-[10px] font-bold shadow-xs">Bestseller</span>` : ''}
+                ${d.bestseller ? `<span class="px-1.5 py-0.5 rounded-full bg-orange-600 text-white text-[9px] sm:text-[10px] font-bold shadow-xs">Best</span>` : ''}
               </div>
-              <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-white/95 text-slate-800 text-[10px] font-bold shadow-xs">${d.prep || 12} mins</span>
+              <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded-full bg-white/95 text-slate-800 text-[9px] sm:text-[10px] font-bold shadow-xs">${d.prep || 12}m</span>
             </div>
-            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+            <div class="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between gap-2">
               <div>
-                <div class="flex items-start justify-between gap-2">
-                  <h3 data-open-dish="${d.id}" class="font-extrabold text-sm sm:text-base text-slate-900 cursor-pointer hover:text-brand">${title}</h3>
-                  <span class="font-extrabold text-sm sm:text-base text-slate-900 shrink-0">₹${d.price}</span>
-                </div>
-                <p class="text-xs text-slate-500 mt-1 line-clamp-2">${d.desc}</p>
+                <h3 data-open-dish="${d.id}" class="font-extrabold text-xs sm:text-sm text-slate-900 cursor-pointer hover:text-brand line-clamp-1">${title}</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2 hidden sm:block">${escHtml(d.desc)}</p>
               </div>
-              <div class="flex items-center justify-between pt-2 border-t border-slate-100">
-                <span class="text-[11px] font-semibold text-slate-400">${d.category}</span>
+              <div class="flex items-center justify-between gap-1 pt-1.5 border-t border-slate-100">
+                <span class="font-extrabold text-xs sm:text-sm text-slate-900">₹${d.price}</span>
                 ${!d.inStock
-                  ? `<span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-bold">Out of Stock</span>`
+                  ? `<span class="px-2 py-1 rounded-lg bg-slate-100 text-slate-500 text-[10px] font-bold">Out</span>`
                   : inCart > 0
-                    ? `<div class="inline-flex items-center gap-2 bg-brand-soft border border-brand rounded-xl px-1.5 py-1">
-                        <button data-qdec="${d.id}" type="button" class="w-6 h-6 rounded-lg bg-white text-brand font-extrabold text-sm shadow-xs">-</button>
-                        <span class="text-xs font-extrabold text-slate-900 min-w-[16px] text-center">${inCart}</span>
-                        <button data-qinc="${d.id}" type="button" class="w-6 h-6 rounded-lg bg-brand text-white font-extrabold text-sm shadow-xs">+</button>
+                    ? `<div class="inline-flex items-center gap-1.5 bg-brand-soft border border-brand rounded-lg px-1 py-0.5">
+                        <button data-qdec="${d.id}" type="button" class="w-5 h-5 rounded bg-white text-brand font-extrabold text-xs shadow-xs">-</button>
+                        <span class="text-[11px] font-extrabold text-slate-900 min-w-[12px] text-center">${inCart}</span>
+                        <button data-qinc="${d.id}" type="button" class="w-5 h-5 rounded bg-brand text-white font-extrabold text-xs shadow-xs">+</button>
                       </div>`
-                    : `<button data-qadd="${d.id}" type="button" class="px-4 py-1.5 rounded-xl bg-brand text-white text-xs font-bold shadow-xs transition hover:scale-105">+ Add</button>`
+                    : `<button data-qadd="${d.id}" type="button" class="px-2.5 sm:px-3.5 py-1 rounded-lg bg-brand text-white text-[11px] sm:text-xs font-bold shadow-xs transition hover:scale-105">+ ADD</button>`
                 }
               </div>
             </div>
@@ -1633,7 +1736,7 @@
       // KPIs
       const totalSales = state.history.reduce((s, h) => s + h.total, 0);
       const activeTables = state.tables.filter(t => t.active).length;
-      const liveOrders = state.tables.flatMap(t => t.orders.filter(o => o.stage !== 'served').map(o => ({ ...o, tableId: t.id, tableName: t.name })));
+      const liveOrders = state.tables.flatMap(t => t.orders.filter(o => o.stage !== 'served' && o.stage !== 'rejected').map(o => ({ ...o, tableId: t.id, tableName: t.name })));
 
       document.getElementById('kpiSales').textContent = `₹${totalSales}`;
       document.getElementById('kpiSalesSub').textContent = `${state.history.length} bill(s) settled`;
@@ -1647,6 +1750,24 @@
         navBadge.classList.toggle('hidden', liveOrders.length === 0);
       }
 
+      // Live Pending Order Confirmations (Waiter Confirms with Guest!)
+      const pendingOrders = state.tables.flatMap(t => t.orders.filter(o => o.stage === 'pending').map(o => ({ ...o, tableId: t.id, tableName: t.name })));
+      const pBanner = document.getElementById('adminPendingOrderBanner');
+      if (pendingOrders.length) {
+        pBanner.classList.remove('hidden');
+        document.getElementById('adminPendingOrderList').innerHTML = pendingOrders.map(o => `
+          <div class="bg-white p-3.5 rounded-xl border border-amber-300 flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-1 text-xs">
+              <div><span class="px-2 py-0.5 rounded-lg bg-amber-500 text-white font-extrabold mr-1.5">${o.tableName}</span><strong>${o.id}</strong> • ₹${o.total} • <span class="text-slate-500">${o.time}</span></div>
+              <div class="text-slate-700">${o.items.map(i => `${i.qty}× ${i.name}${i.note ? ` (${i.note})` : ''}`).join(', ')}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button data-accept-t="${o.tableId}" data-accept-o="${o.id}" type="button" class="accept-ord-btn px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs">✓ Confirm &amp; Accept</button>
+              <button data-reject-t="${o.tableId}" data-reject-o="${o.id}" type="button" class="reject-ord-btn px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold">✕ Reject</button>
+            </div>
+          </div>`).join('');
+      } else pBanner.classList.add('hidden');
+
       // Live Alarms
       const aBanner = document.getElementById('adminAlarmBanner');
       if (state.alarms.length) {
@@ -1658,40 +1779,78 @@
           </div>`).join('');
       } else aBanner.classList.add('hidden');
 
-      // TAB 1: TABLES GRID (Add / Remove / Toggle / Open QR / Clear Bill)
-      document.getElementById('adminTablesGrid').innerHTML = state.tables.map(t => {
+      // TAB 1: TABLE FILTER PILLS + TOGGLE SWITCH CARDS + WAITING QUEUE
+      const tblAlertIds = new Set([...state.alarms.map(a => a.tableId), ...pendingOrders.map(p => p.tableId)]);
+      const tfCounts = {
+        all: state.tables.length,
+        active: state.tables.filter(t => t.active).length,
+        off: state.tables.filter(t => !t.active).length,
+        alert: state.tables.filter(t => tblAlertIds.has(t.id)).length
+      };
+      const tfLabels = [
+        { k: 'all', l: `All Tables (${tfCounts.all})` },
+        { k: 'active', l: `Occupied / ON (${tfCounts.active})` },
+        { k: 'off', l: `Available / OFF (${tfCounts.off})` },
+        { k: 'alert', l: `Service Needed (${tfCounts.alert})` }
+      ];
+      document.getElementById('adminTableFilterPills').innerHTML = tfLabels.map(f => `
+        <button data-tflt="${f.k}" type="button" class="tflt-btn px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+          state.adminTableFilter === f.k ? 'bg-slate-900 text-white shadow-xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+        }">${f.l}</button>`).join('');
+
+      const visTables = state.tables.filter(t => {
+        if (state.adminTableFilter === 'active') return t.active;
+        if (state.adminTableFilter === 'off') return !t.active;
+        if (state.adminTableFilter === 'alert') return tblAlertIds.has(t.id);
+        return true;
+      });
+
+      document.getElementById('adminTablesGrid').innerHTML = visTables.length ? visTables.map(t => {
         const bill = tableBillSum(t.id);
+        const hasAlert = tblAlertIds.has(t.id);
         return `
-          <div class="bg-white rounded-2xl border-2 ${t.active ? 'border-emerald-400' : 'border-slate-200'} p-4 shadow-xs flex flex-col justify-between gap-3.5">
+          <div class="bg-white rounded-2xl border-2 ${hasAlert ? 'border-amber-400' : t.active ? 'border-emerald-400' : 'border-slate-200'} p-4 shadow-xs flex flex-col justify-between gap-3">
             <div class="flex items-start justify-between gap-2">
               <div>
-                <div class="flex items-center gap-2">
-                  <h4 class="text-base font-extrabold text-slate-900">${t.name}</h4>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${t.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${t.active ? 'CHALU (ON)' : 'BAND (OFF)'}</span>
+                <h4 class="text-base font-extrabold text-slate-900">${escHtml(t.name)}</h4>
+                <div class="text-[11px] font-semibold ${hasAlert ? 'text-red-600' : t.active ? 'text-emerald-600' : 'text-slate-400'}">
+                  ${hasAlert ? '● Service / Confirm Needed' : t.active ? '● Occupied (ON)' : '● Available (OFF)'} • ${t.seats} Seats
                 </div>
-                <div class="text-xs text-slate-500 mt-0.5">${t.seats} Seats • ${t.zone}</div>
+                <div class="text-[11px] text-slate-400">${escHtml(t.zone)}</div>
               </div>
-              <button data-del-table="${t.id}" type="button" title="Remove Table" class="del-table-btn p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 transition">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              <!-- Modern Toggle Switch -->
+              <button data-tog-table="${t.id}" type="button" title="Toggle Table ON/OFF" class="tog-table-btn relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${t.active ? 'bg-emerald-500' : 'bg-slate-300'}">
+                <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${t.active ? 'translate-x-5' : 'translate-x-0'}"></span>
               </button>
             </div>
 
-            <div class="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2.5 flex items-center justify-between text-xs">
+            <div class="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 flex items-center justify-between text-xs">
               <span class="text-slate-500 font-medium">${t.orders.length} order(s)</span>
-              <span class="font-extrabold text-slate-900">Bill: ₹${bill}</span>
+              <span class="font-extrabold text-slate-900">₹${bill}</span>
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
-              <button data-tog-table="${t.id}" type="button" class="tog-table-btn py-2 rounded-xl text-xs font-bold transition ${t.active ? 'bg-red-50 hover:bg-red-100 text-red-700 border border-red-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'}">
-                ${t.active ? 'Band Karein' : 'Chalu Karein'}
-              </button>
-              <button data-qr-table="${t.id}" type="button" class="qr-table-btn py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center justify-center gap-1">
+            <div class="flex items-center gap-1.5">
+              <button data-qr-table="${t.id}" type="button" class="qr-table-btn flex-1 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center justify-center gap-1">
                 <i data-lucide="qr-code" class="w-3.5 h-3.5"></i><span>QR Card</span>
+              </button>
+              <button data-del-table="${t.id}" type="button" title="Remove Table" class="del-table-btn p-1.5 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-400 hover:text-red-600 transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
             </div>
             ${bill > 0 ? `<button data-settle-table="${t.id}" type="button" class="settle-table-btn w-full py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">Cash Received &amp; Close Table</button>` : ''}
           </div>`;
-      }).join('');
+      }).join('') : `<div class="col-span-full py-8 text-center text-xs text-slate-400">Is filter me koi table nahi hai.</div>`;
+
+      // Render Waiting Queue Tokens
+      document.getElementById('waitlistCountBadge').textContent = `${state.waitlist.length} Waiting`;
+      document.getElementById('adminWaitlistList').innerHTML = state.waitlist.length ? state.waitlist.map(w => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+          <div>
+            <div class="font-extrabold text-slate-900">${w.token} • ${escHtml(w.name)} (${w.guests}p)</div>
+            <div class="text-[11px] text-slate-500">${w.phone ? escHtml(w.phone) + ' • ' : ''}${w.time}</div>
+          </div>
+          <button data-wl-done="${w.id}" type="button" class="wl-done-btn px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[11px]">Seated ✓</button>
+        </div>`).join('') : `<div class="col-span-full text-xs text-slate-400 py-2">Abhi koi waiting guest nahi hai.</div>`;
 
       // TAB 2: ORDERS & REVENUE
       const ordList = document.getElementById('adminOrdersList');
@@ -1704,9 +1863,13 @@
             </div>
             <div class="flex items-center gap-1.5">
               <button data-kot-t="${o.tableId}" data-kot-o="${o.id}" type="button" class="kot-btn px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold inline-flex items-center gap-1"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>KOT</span></button>
-              <button data-st-t="${o.tableId}" data-st-o="${o.id}" data-st-v="${o.stage === 'placed' ? 'cooking' : 'served'}" type="button" class="st-btn px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-bold">
-                ${o.stage === 'placed' ? 'Start Cooking' : 'Mark Served ✓'}
-              </button>
+              ${o.stage === 'pending'
+                ? `<button data-accept-t="${o.tableId}" data-accept-o="${o.id}" type="button" class="accept-ord-btn px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">✓ Confirm &amp; Accept</button>
+                   <button data-reject-t="${o.tableId}" data-reject-o="${o.id}" type="button" class="reject-ord-btn px-2.5 py-1.5 rounded-lg bg-red-50 text-red-700 text-xs font-bold">Reject</button>`
+                : `<button data-st-t="${o.tableId}" data-st-o="${o.id}" data-st-v="${(o.stage === 'accepted' || o.stage === 'placed') ? 'cooking' : 'served'}" type="button" class="st-btn px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-bold">
+                    ${(o.stage === 'accepted' || o.stage === 'placed') ? 'Start Cooking' : 'Mark Served ✓'}
+                  </button>`
+              }
             </div>
           </div>
           <div class="text-xs text-slate-700 space-y-1">
@@ -1737,6 +1900,16 @@
           </div>
           <div class="font-extrabold text-emerald-600 text-sm">₹${h.total}</div>
         </div>`).join('') : `<div class="py-6 text-center text-xs text-slate-400">Aaj abhi koi bill settle nahi hua hai.</div>`;
+
+      // Top Selling Dishes Today
+      const dishCounts = {};
+      state.history.forEach(h => (h.items || []).forEach(i => { dishCounts[i.name] = (dishCounts[i.name] || 0) + i.qty; }));
+      const topArr = Object.entries(dishCounts).sort((a, b) => b[1] - a[1]).slice(0, 4);
+      document.getElementById('topDishesList').innerHTML = topArr.length ? topArr.map(([nm, qt], idx) => `
+        <div class="flex items-center justify-between py-1 border-b border-slate-100 last:border-0">
+          <span class="font-semibold text-slate-800">${idx + 1}. ${escHtml(nm)}</span>
+          <span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 font-bold text-[10px]">${qt} sold</span>
+        </div>`).join('') : 'Abhi sales data nahi hai.';
 
       if (state.feedbacks.length) {
         document.getElementById('adminFeedbackList').innerHTML = state.feedbacks.map(f => `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-slate-800"><strong>${f.tableName} (${f.stars}★):</strong> ${f.text}</div>`).join('');
@@ -2191,13 +2364,28 @@
         document.getElementById('mDishDesc').textContent = d.desc;
         document.getElementById('mDishPrice').textContent = `₹${d.price}`;
         document.getElementById('mDishNote').value = '';
+        document.querySelectorAll('.addon-chk').forEach(c => { c.checked = false; });
         document.getElementById('dishModal').classList.remove('hidden');
         lucide.createIcons();
       }
     });
     document.getElementById('btnCloseDishModal').addEventListener('click', () => document.getElementById('dishModal').classList.add('hidden'));
     document.getElementById('btnAddCustomized').addEventListener('click', () => {
-      if (state.activeDishModalId) addDishToCart(state.activeDishModalId, document.getElementById('mDishNote').value.trim());
+      if (state.activeDishModalId) {
+        const d = state.menu.find(x => x.id === state.activeDishModalId);
+        const addons = [...document.querySelectorAll('.addon-chk:checked')];
+        const extraCost = addons.reduce((s, a) => s + (Number(a.dataset.price) || 0), 0);
+        const addonText = addons.map(a => a.value).join(', ');
+        const rawNote = document.getElementById('mDishNote').value.trim();
+        const fullNote = [addonText, rawNote].filter(Boolean).join(' • ');
+        if (d) {
+          if (state.config.isOpen === false) { toast('Kitchen abhi band hai!', 'err'); return; }
+          const ex = state.cart.find(c => c.dishId === d.id && c.note === fullNote);
+          if (ex) ex.qty += 1;
+          else state.cart.push({ dishId: d.id, name: d.name, price: d.price + extraCost, qty: 1, note: fullNote });
+          playSfx('pop'); renderCustomer();
+        }
+      }
       document.getElementById('dishModal').classList.add('hidden');
     });
 
@@ -2228,6 +2416,17 @@
           </div>
         </div>`).join('');
       document.getElementById('cartSubVal').textContent = `₹${state.cart.reduce((s, c) => s + c.price * c.qty, 0)}`;
+      const inIds = new Set(state.cart.map(c => c.dishId));
+      const upsells = state.menu.filter(d => d.inStock && !inIds.has(d.id) && (d.category === 'Drinks' || d.category === 'Desserts' || d.bestseller)).slice(0, 3);
+      const upWrap = document.getElementById('cartUpsellWrap');
+      if (upsells.length) {
+        upWrap.classList.remove('hidden');
+        document.getElementById('cartUpsellList').innerHTML = upsells.map(u => `
+          <button data-up-add="${u.id}" type="button" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-200 text-left text-[11px]">
+            <div class="font-bold text-slate-900">${escHtml(u.name)}</div>
+            <div class="text-brand font-extrabold">+ Add ₹${u.price}</div>
+          </button>`).join('');
+      } else upWrap.classList.add('hidden');
       document.getElementById('cartModal').classList.remove('hidden');
       lucide.createIcons();
     });
@@ -2244,18 +2443,33 @@
       if (!state.cart.length) return;
       const t = getTable(state.currentTableId);
       const total = state.cart.reduce((s, c) => s + c.price * c.qty, 0);
+      const ordId = 'ORD-' + String(Math.floor(100 + Math.random() * 900));
       t.orders.push({
-        id: 'ORD-' + String(Math.floor(100 + Math.random() * 900)),
+        id: ordId,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        stage: 'placed',
+        stage: 'pending',
         items: state.cart.map(c => ({ ...c })),
         total
       });
       state.cart = [];
-      persistAll(); playSfx('order');
+      persistAll(); playSfx('alarm');
       document.getElementById('cartModal').classList.add('hidden');
-      toast('Order Kitchen me chala gaya!', 'ok');
+      toast('Order message bhej diya gaya! Waiter aake confirm karega.', 'ok');
       renderCustomer();
+    });
+
+    // Customer Cancel Pending Order OR Pay Bill directly from Tracker
+    document.getElementById('custOrderTracker').addEventListener('click', (e) => {
+      const cb = e.target.closest('[data-cancel-pending]');
+      if (cb) {
+        const t = getTable(state.currentTableId);
+        t.orders = t.orders.filter(o => o.id !== cb.dataset.cancelPending);
+        persistAll(); playSfx('click'); toast('Pending order cancel ho gaya.', 'info'); renderCustomer();
+        return;
+      }
+      if (e.target.closest('#btnTrackerPayNow')) {
+        document.getElementById('btnOpenPay').click();
+      }
     });
 
     // Payment Modal
@@ -2291,7 +2505,7 @@
     document.getElementById('btnConfirmPay').addEventListener('click', () => {
       const t = getTable(state.currentTableId);
       const { sub, discount, gst, rate, grand } = calcBillTotals();
-      const items = t.orders.flatMap(o => o.items);
+      const items = t.orders.filter(o => o.stage !== 'pending' && o.stage !== 'rejected').flatMap(o => o.items);
       const methodLabel = state.payMethod === 'upi' ? 'Shop UPI QR' : state.payMethod === 'cash' ? 'Cash' : state.payMethod === 'card' ? 'Card Swipe' : DEVELOPER_PAYMENT_GATEWAY.provider;
       const bill = {
         billNo: 'INV-' + String(Math.floor(1000 + Math.random() * 9000)),
@@ -2375,6 +2589,33 @@
       toast(state.config.isOpen ? 'Kitchen OPEN!' : 'Kitchen CLOSED!', state.config.isOpen ? 'ok' : 'info');
     });
     document.getElementById('btnTestAlarm').addEventListener('click', () => { playSfx('alarm'); toast('Waiter alarm bell sound working!', 'ok'); });
+    document.getElementById('btnLockAdminNow').addEventListener('click', () => {
+      state.isAdminAuth = false; clearLoginInputs(); setRoute('login'); toast('Admin screen locked!', 'info');
+    });
+    document.getElementById('adminTableFilterPills').addEventListener('click', (e) => {
+      const b = e.target.closest('.tflt-btn'); if (!b) return;
+      state.adminTableFilter = b.dataset.tflt; playSfx('click'); renderAdmin();
+    });
+    document.getElementById('btnAddWaitlist').addEventListener('click', () => {
+      const name = document.getElementById('wlGuestName').value.trim();
+      const guests = Math.max(1, Number(document.getElementById('wlPartySize').value) || 2);
+      const phone = document.getElementById('wlPhone').value.trim();
+      if (!name) { toast('Guest ka naam daalein!', 'err'); return; }
+      const token = '#T-' + String(101 + state.waitlist.length + Math.floor(Math.random() * 20));
+      state.waitlist.push({ id: 'WL' + Date.now(), token, name, guests, phone, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+      document.getElementById('wlGuestName').value = ''; document.getElementById('wlPhone').value = '';
+      persistAll(); playSfx('order'); toast(`Token ${token} issued for ${name}!`, 'ok'); renderAdmin();
+    });
+    document.getElementById('adminWaitlistList').addEventListener('click', (e) => {
+      const b = e.target.closest('.wl-done-btn'); if (!b) return;
+      state.waitlist = state.waitlist.filter(w => w.id !== b.dataset.wlDone);
+      persistAll(); playSfx('pop'); toast('Guest seated! Token cleared.', 'ok'); renderAdmin();
+    });
+    document.getElementById('cartUpsellList').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-up-add]'); if (!b) return;
+      addDishToCart(b.dataset.upAdd);
+      document.getElementById('btnOpenCart').click();
+    });
 
     document.getElementById('adminAlarmList').addEventListener('click', (e) => {
       const b = e.target.closest('.ack-alarm-btn'); if (!b) return;
@@ -2427,8 +2668,29 @@
       }
     });
 
+    // ADMIN CONFIRM/ACCEPT OR REJECT PENDING ORDER
+    const handleOrderConfirmClick = (e) => {
+      const ab = e.target.closest('.accept-ord-btn');
+      if (ab) {
+        const t = getTable(ab.dataset.acceptT);
+        const o = t?.orders.find(x => x.id === ab.dataset.acceptO);
+        if (o) { o.stage = 'accepted'; persistAll(); playSfx('order'); toast(`${t.name} (${o.id}) Accepted!`, 'ok'); renderAdmin(); }
+        return true;
+      }
+      const rb = e.target.closest('.reject-ord-btn');
+      if (rb) {
+        const t = getTable(rb.dataset.rejectT);
+        const o = t?.orders.find(x => x.id === rb.dataset.rejectO);
+        if (o) { o.stage = 'rejected'; persistAll(); playSfx('click'); toast(`${t.name} (${o.id}) Rejected.`, 'info'); renderAdmin(); }
+        return true;
+      }
+      return false;
+    };
+    document.getElementById('adminPendingOrderList').addEventListener('click', handleOrderConfirmClick);
+
     // LIVE ORDERS STAGE & KOT PRINT
     document.getElementById('adminOrdersList').addEventListener('click', (e) => {
+      if (handleOrderConfirmClick(e)) return;
       const sb = e.target.closest('.st-btn');
       if (sb) {
         const t = getTable(sb.dataset.stT);

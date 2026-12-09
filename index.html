@@ -232,17 +232,23 @@
         <h2 data-bind="name" class="text-xl font-extrabold text-slate-900">Zayka Heritage Kitchen</h2>
         <p class="text-xs text-slate-500">Restaurant Owner Control Panel Login</p>
       </div>
-      <form id="adminLoginForm" class="space-y-3">
+      <form id="adminLoginForm" autocomplete="off" class="space-y-3">
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Username</label>
-          <input id="loginUser" type="text" value="admin" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-orange-500" />
+          <input id="loginUser" type="text" autocomplete="off" placeholder="Enter owner username" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-orange-500" />
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Password</label>
-          <input id="loginPass" type="password" value="admin123" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-orange-500" />
+          <div class="relative">
+            <input id="loginPass" type="password" autocomplete="new-password" placeholder="Enter password" required class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-orange-500" />
+            <button id="btnToggleLoginEye" type="button" title="Show/Hide Password" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
         </div>
-        <button type="submit" class="w-full py-3 rounded-xl bg-brand text-white text-sm font-bold shadow-md transition">
-          Login to Owner Dashboard
+        <div id="loginLockMsg" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold text-center"></div>
+        <button id="btnLoginSubmit" type="submit" class="w-full py-3 rounded-xl bg-brand text-white text-sm font-bold shadow-md transition inline-flex items-center justify-center gap-2">
+          <i data-lucide="lock" class="w-4 h-4"></i><span>Unlock Owner Dashboard</span>
         </button>
       </form>
       <div class="text-center">
@@ -504,12 +510,26 @@
             </div>
           </div>
 
-          <!-- Existing Dishes List -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+          <!-- Existing Dishes List with Category + Veg/Stock Filters -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="text-base font-extrabold text-slate-900">3. All Menu Items (<span id="adminMenuCount">0</span>)</h3>
-              <input id="adminMenuSearch" type="text" placeholder="Filter dishes..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs w-48" />
+              <div>
+                <h3 class="text-base font-extrabold text-slate-900">3. Check &amp; Manage Dishes (<span id="adminMenuCount">0</span>)</h3>
+                <p class="text-xs text-slate-500">Category, Veg/Non-Veg ya Stock ke hisaab se filter karke check karein kaun sa dish kis category me hai.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="adminMenuFilterType" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                  <option value="all">All Types &amp; Stock</option>
+                  <option value="veg">Pure Veg Only</option>
+                  <option value="nonveg">Non-Veg Only</option>
+                  <option value="instock">In Stock Only</option>
+                  <option value="outstock">Out of Stock Only</option>
+                </select>
+                <input id="adminMenuSearch" type="text" placeholder="Search dish name..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs w-44 focus:outline-none focus:border-orange-500" />
+              </div>
             </div>
+            <!-- Category Filter Pills inside Admin -->
+            <div id="adminMenuCatFilterPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
             <div id="adminMenuList" class="divide-y divide-slate-100"></div>
           </div>
         </section>
@@ -761,10 +781,14 @@
             </div>
 
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
-              <h3 class="text-base font-extrabold text-slate-900">3. Admin Password &amp; Backup</h3>
+              <h3 class="text-base font-extrabold text-slate-900">3. Security: Change Username / Password &amp; Backup</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input id="cfgAdminUser" type="text" placeholder="New username (optional)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                <input id="cfgCurrPass" type="password" placeholder="Current password *" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              </div>
               <div class="flex gap-2">
-                <input id="cfgNewPass" type="password" placeholder="Enter new admin password" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
-                <button id="btnChangePass" type="button" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Update</button>
+                <input id="cfgNewPass" type="password" placeholder="New password (min 6 chars)" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                <button id="btnChangePass" type="button" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Update Security</button>
               </div>
               <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
                 <button id="btnExportBackup" type="button" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Export JSON Backup</button>
@@ -1138,6 +1162,9 @@
       route: 'customer',
       isAdminAuth: false,
       adminTab: 'tables',
+      adminMenuCat: 'All',
+      loginFails: 0,
+      loginLockUntil: 0,
       lang: 'en',
       soundOn: true,
       currentTableId: 1,
@@ -1727,11 +1754,33 @@
         </div>`;
       }).join('');
 
+      const adminDynCats = ['All', ...catsArr];
+      if (!adminDynCats.includes(state.adminMenuCat)) state.adminMenuCat = 'All';
+      const catFilterEl = document.getElementById('adminMenuCatFilterPills');
+      if (catFilterEl) {
+        catFilterEl.innerHTML = adminDynCats.map(cat => {
+          const cnt = cat === 'All' ? state.menu.length : state.menu.filter(m => m.category === cat).length;
+          const on = state.adminMenuCat === cat;
+          return `<button data-adm-cat="${cat}" type="button" class="adm-cat-pill px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+            on ? 'bg-brand text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+          }">${cat} <span class="opacity-80">(${cnt})</span></button>`;
+        }).join('');
+      }
+
       const qMenu = (document.getElementById('adminMenuSearch')?.value || '').trim().toLowerCase();
-      const filteredMenu = qMenu ? state.menu.filter(d => `${d.name} ${d.category}`.toLowerCase().includes(qMenu)) : state.menu;
+      const tFilter = document.getElementById('adminMenuFilterType')?.value || 'all';
+      const filteredMenu = state.menu.filter(d => {
+        if (state.adminMenuCat !== 'All' && d.category !== state.adminMenuCat) return false;
+        if (tFilter === 'veg' && !d.veg) return false;
+        if (tFilter === 'nonveg' && d.veg) return false;
+        if (tFilter === 'instock' && !d.inStock) return false;
+        if (tFilter === 'outstock' && d.inStock) return false;
+        if (qMenu && !`${d.name} ${d.nameHi || ''} ${d.category}`.toLowerCase().includes(qMenu)) return false;
+        return true;
+      });
       document.getElementById('adminMenuCount').textContent = filteredMenu.length;
 
-      document.getElementById('adminMenuList').innerHTML = filteredMenu.map(d => {
+      document.getElementById('adminMenuList').innerHTML = filteredMenu.length ? filteredMenu.map(d => {
         const hasImg = Boolean((d.imgUrl || '').trim());
         return `
         <div class="py-3.5 space-y-2.5">
@@ -1768,7 +1817,7 @@
             <button data-clr-id="${d.id}" type="button" class="clr-dish-btn ${hasImg ? '' : 'hidden'} px-2 py-1.5 rounded-lg bg-red-50 text-red-600 text-[11px] font-bold">Clear</button>
           </div>
         </div>`;
-      }).join('');
+      }).join('') : `<div class="py-8 text-center text-xs text-slate-400">Is filter me koi dish nahi mili.</div>`;
 
       // TAB 4: COUPONS LIST
       const cpns = state.config.coupons || [];
@@ -2022,6 +2071,7 @@
       document.getElementById('adminApp').classList.toggle('hidden', r !== 'admin');
       if (r === 'admin' || r === 'login') { if (window.location.hash !== '#admin') history.replaceState(null, '', '#admin'); }
       else { if (window.location.hash === '#admin') history.replaceState(null, '', window.location.pathname + window.location.search); }
+      if (r === 'login') clearLoginInputs();
       if (r === 'admin') renderAdmin();
       else if (r === 'customer') renderCustomer();
       else syncUniversalEverywhere();
@@ -2033,15 +2083,60 @@
     document.getElementById('btnBackMenuFromLogin').addEventListener('click', () => setRoute('customer'));
     document.getElementById('btnSidebarLiveMenu').addEventListener('click', () => setRoute('customer'));
     document.getElementById('btnTopLiveMenu').addEventListener('click', () => setRoute('customer'));
-    document.getElementById('btnAdminLogout').addEventListener('click', () => { state.isAdminAuth = false; setRoute('customer'); toast('Logged out.', 'info'); });
+    function clearLoginInputs() {
+      const lu = document.getElementById('loginUser');
+      const lp = document.getElementById('loginPass');
+      if (lu) lu.value = '';
+      if (lp) lp.value = '';
+    }
+
+    document.getElementById('btnToggleLoginEye').addEventListener('click', () => {
+      const lp = document.getElementById('loginPass');
+      const isPwd = lp.type === 'password';
+      lp.type = isPwd ? 'text' : 'password';
+    });
+
+    document.getElementById('btnAdminLogout').addEventListener('click', () => {
+      state.isAdminAuth = false;
+      try { sessionStorage.removeItem('zayka_admin_ok'); } catch {}
+      clearLoginInputs();
+      setRoute('customer');
+      toast('Logged out securely.', 'info');
+    });
 
     document.getElementById('adminLoginForm').addEventListener('submit', (e) => {
       e.preventDefault();
+      const now = Date.now();
+      const lockEl = document.getElementById('loginLockMsg');
+      if (state.loginLockUntil > now) {
+        const secs = Math.ceil((state.loginLockUntil - now) / 1000);
+        lockEl.textContent = `Zyada galat attempts! ${secs} second baad dobara try karein.`;
+        lockEl.classList.remove('hidden');
+        return;
+      }
+      lockEl.classList.add('hidden');
       const u = document.getElementById('loginUser').value.trim();
       const p = document.getElementById('loginPass').value;
       if (u === state.config.adminUser && p === state.config.adminPass) {
-        state.isAdminAuth = true; playSfx('order'); setRoute('admin'); toast('Welcome Owner!', 'ok');
-      } else toast('Galat username ya password!', 'err');
+        state.isAdminAuth = true;
+        state.loginFails = 0;
+        try { sessionStorage.setItem('zayka_admin_ok', '1'); } catch {}
+        clearLoginInputs();
+        playSfx('order');
+        setRoute('admin');
+        toast('Welcome Owner!', 'ok');
+      } else {
+        state.loginFails += 1;
+        document.getElementById('loginPass').value = '';
+        if (state.loginFails >= 5) {
+          state.loginLockUntil = Date.now() + 30000;
+          state.loginFails = 0;
+          lockEl.textContent = '5 galat attempts! Security ke liye 30 second lock kiya gaya hai.';
+          lockEl.classList.remove('hidden');
+        } else {
+          toast(`Galat username ya password! (${5 - state.loginFails} tries left)`, 'err');
+        }
+      }
     });
 
     document.getElementById('btnCustSound').addEventListener('click', () => {
@@ -2441,6 +2536,13 @@
     });
 
     document.getElementById('adminMenuSearch').addEventListener('input', () => renderAdmin());
+    document.getElementById('adminMenuFilterType').addEventListener('change', () => renderAdmin());
+    document.getElementById('adminMenuCatFilterPills').addEventListener('click', (e) => {
+      const b = e.target.closest('.adm-cat-pill'); if (!b) return;
+      state.adminMenuCat = b.dataset.admCat;
+      playSfx('click');
+      renderAdmin();
+    });
 
     // EXISTING MENU LIST EVENTS
     let dishUrlTimer = null;
@@ -2641,9 +2743,18 @@
     document.getElementById('cfgCard').addEventListener('change', (e) => { state.config.acceptCard = e.target.checked; persistAll(); });
 
     document.getElementById('btnChangePass').addEventListener('click', () => {
+      const curr = document.getElementById('cfgCurrPass').value;
+      const nu = document.getElementById('cfgAdminUser').value.trim();
       const np = document.getElementById('cfgNewPass').value.trim();
-      if (np.length < 4) { toast('Kam se kam 4 character daalein.', 'err'); return; }
-      state.config.adminPass = np; document.getElementById('cfgNewPass').value = ''; persistAll(); toast('Admin password updated!', 'ok');
+      if (curr !== state.config.adminPass) { toast('Current password galat hai!', 'err'); return; }
+      if (np && np.length < 6) { toast('Naya password kam se kam 6 character ka rakhein!', 'err'); return; }
+      if (!nu && !np) { toast('Naya username ya password daalein.', 'err'); return; }
+      if (nu) state.config.adminUser = nu;
+      if (np) state.config.adminPass = np;
+      document.getElementById('cfgCurrPass').value = '';
+      document.getElementById('cfgAdminUser').value = '';
+      document.getElementById('cfgNewPass').value = '';
+      persistAll(); playSfx('order'); toast('Security credentials updated!', 'ok');
     });
     document.getElementById('btnExportBackup').addEventListener('click', () => {
       const u = URL.createObjectURL(new Blob([JSON.stringify({ config: state.config, tables: state.tables, menu: state.menu }, null, 2)], { type: 'application/json' }));

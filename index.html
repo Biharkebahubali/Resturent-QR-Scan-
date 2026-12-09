@@ -118,6 +118,27 @@
         </button>
       </section>
 
+      <!-- 4-Digit Table Session PIN Gate (Stops Fake Orders from Old Customers at Home!) -->
+      <section id="custPinGate" class="hidden my-10 max-w-md mx-auto bg-white rounded-3xl border border-slate-200 p-7 text-center shadow-lg space-y-4">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+          <i data-lucide="key-round" class="w-8 h-8"></i>
+        </div>
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-900"><span id="pinGateTableName">Table 1</span> — 4-Digit Table Key Daalein</h2>
+          <p class="text-xs text-slate-500 mt-1.5">Fake orders rokne ke liye har naye customer ka alag 4-digit PIN hota hai. Waiter se apne table ka PIN poochkar daalein:</p>
+        </div>
+        <div class="space-y-2.5">
+          <input id="custPinInput" type="tel" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="• • • •" class="w-40 mx-auto block text-center text-2xl font-black tracking-[0.4em] px-4 py-3 rounded-2xl border-2 border-slate-300 focus:border-orange-500 focus:outline-none bg-slate-50" />
+          <div id="custPinErr" class="hidden text-xs font-bold text-red-600">Galat ya purana PIN! Waiter se naya 4-digit PIN poochein.</div>
+          <button id="btnUnlockTablePin" type="button" class="w-full py-3 rounded-xl bg-brand text-white text-sm font-bold shadow-md transition">
+            Unlock Menu &amp; Order
+          </button>
+          <button id="btnAskWaiterPin" type="button" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+            Waiter ko PIN Batane ke Liye Bulayein
+          </button>
+        </div>
+      </section>
+
       <!-- Active Table Experience -->
       <div id="custActiveContent" class="space-y-5">
         <!-- Hero Banner -->
@@ -1206,7 +1227,7 @@
     const DEFAULT_RESTAURANT_CONFIG = {
       name: 'Zayka Heritage Kitchen',
       tagline: 'Authentic North Indian & Cafe • Freshly Crafted',
-      phone: '+919117909387',
+      phone: '+9919117909387',
       address: 'Shop 14, Boring Road Crossing, Patna, Bihar 800001',
       rating: '4.9',
       gstin: '10AABCZ8842K1Z9',
@@ -1219,7 +1240,7 @@
       logoCrop: { zoom: 1, x: 50, y: 50, rotate: 0 },
       heroUrl: 'https://images.unsplash.com/photo-1783125386389-8f90500d8bdc?auto=format&fit=crop&w=1400&q=80',
       heroCrop: { zoom: 1, x: 50, y: 50, rotate: 0 },
-      upiId: 'zaykaheritage@okaxis',
+      upiId: 'code-breakerkumar@fam',
       customQrUrl: '',
       qrCrop: { zoom: 1, x: 50, y: 50, rotate: 0 },
       acceptCash: true,
@@ -1230,17 +1251,19 @@
         { id: 'cp1', code: 'WELCOME10', pct: 10, minBill: 0, active: true },
         { id: 'cp2', code: 'FEAST15', pct: 15, minBill: 499, active: true }
       ],
+      requireTablePin: true,
       adminUser: 'admin',
       adminPass: 'admin123'
     };
+    const genPin = () => String(Math.floor(1000 + Math.random() * 9000));
 
     const DEFAULT_TABLES = [
-      { id: 1, name: 'Table 1', seats: 4, zone: 'Main Hall', active: true, openedAt: Date.now(), orders: [] },
-      { id: 2, name: 'Table 2', seats: 4, zone: 'Main Hall', active: true, openedAt: Date.now(), orders: [] },
-      { id: 3, name: 'Table 3', seats: 2, zone: 'Main Hall', active: true, openedAt: Date.now(), orders: [] },
-      { id: 4, name: 'Table 4', seats: 6, zone: 'AC Cabin', active: true, openedAt: Date.now(), orders: [] },
-      { id: 5, name: 'Table 5', seats: 4, zone: 'AC Cabin', active: false, openedAt: null, orders: [] },
-      { id: 6, name: 'VIP 1', seats: 8, zone: 'VIP', active: false, openedAt: null, orders: [] }
+      { id: 1, name: 'Table 1', seats: 4, zone: 'Main Hall', active: true, openedAt: Date.now(), sessionPin: '1234', orders: [] },
+      { id: 2, name: 'Table 2', seats: 4, zone: 'Main Hall', active: true, openedAt: Date.now(), sessionPin: '2345', orders: [] },
+      { id: 3, name: 'Table 3', seats: 2, zone: 'Main Hall', active: true, openedAt: Date.now(), sessionPin: '3456', orders: [] },
+      { id: 4, name: 'Table 4', seats: 6, zone: 'AC Cabin', active: true, openedAt: Date.now(), sessionPin: '4567', orders: [] },
+      { id: 5, name: 'Table 5', seats: 4, zone: 'AC Cabin', active: false, openedAt: null, sessionPin: '5678', orders: [] },
+      { id: 6, name: 'VIP 1', seats: 8, zone: 'VIP', active: false, openedAt: null, sessionPin: '6789', orders: [] }
     ];
 
     const DEFAULT_MENU = [
@@ -1310,6 +1333,8 @@
       waitlist: Array.isArray(saved?.waitlist) ? saved.waitlist : []
     };
     if (!state.config.heroUrl) state.config.heroUrl = DEFAULT_RESTAURANT_CONFIG.heroUrl;
+    if (typeof state.config.requireTablePin === 'undefined') state.config.requireTablePin = true;
+    state.tables.forEach(t => { if (!t.sessionPin) t.sessionPin = genPin(); });
     state.menu.forEach(d => {
       if (!d.imgUrl) {
         const def = DEFAULT_MENU.find(x => x.id === d.id);
@@ -1480,7 +1505,8 @@
         if (t) {
           t.active = Boolean(evt.active);
           t.openedAt = t.active ? (t.openedAt || evt.ts || Date.now()) : null;
-          if (!t.active && evt.clearOrders) t.orders = [];
+          if (evt.sessionPin) t.sessionPin = evt.sessionPin;
+          if (!t.active && evt.clearOrders) { t.orders = []; t.billRequest = null; }
           persistAll();
           if (state.route === 'admin') renderAdmin();
           else if (state.currentTableId === t.id) {
@@ -1875,8 +1901,11 @@
     // =========================================================================
     // 5. TABLE & BILLING HELPERS
     // =========================================================================
+    function getExactTable(id) {
+      return state.tables.find(t => t.id === Number(id)) || null;
+    }
     function getTable(id) {
-      return state.tables.find(t => t.id === Number(id)) || state.tables[0];
+      return getExactTable(id) || state.tables[0];
     }
 
     function tableBillSum(tableId) {
@@ -1923,20 +1952,34 @@
     // =========================================================================
     function renderCustomer() {
       syncUniversalEverywhere();
-      const t = getTable(state.currentTableId);
-      if (!t) return;
-      state.currentTableId = t.id;
+      const t = getExactTable(state.currentTableId);
+      const tLabel = t ? t.name : `Table ${state.currentTableId}`;
 
-      document.getElementById('custTableLabel').textContent = t.name;
-      document.getElementById('closedTableName').textContent = t.name;
+      document.getElementById('custTableLabel').textContent = tLabel;
+      document.getElementById('closedTableName').textContent = tLabel;
 
       const closedEl = document.getElementById('custTableClosed');
+      const pinEl = document.getElementById('custPinGate');
       const activeEl = document.getElementById('custActiveContent');
       const floatBar = document.getElementById('custFloatingBar');
       const callBtn = document.getElementById('btnCallWaiterFloat');
 
-      if (!t.active) {
+      if (!t || !t.active) {
         closedEl.classList.remove('hidden');
+        pinEl.classList.add('hidden');
+        activeEl.classList.add('hidden');
+        floatBar.classList.add('hidden');
+        callBtn.classList.add('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      const savedPin = (() => { try { return localStorage.getItem('zayka_pin_t' + t.id) || ''; } catch { return ''; } })();
+      const needsPin = state.config.requireTablePin !== false && savedPin !== String(t.sessionPin || '');
+      if (needsPin) {
+        closedEl.classList.add('hidden');
+        pinEl.classList.remove('hidden');
+        document.getElementById('pinGateTableName').textContent = t.name;
         activeEl.classList.add('hidden');
         floatBar.classList.add('hidden');
         callBtn.classList.add('hidden');
@@ -1945,6 +1988,7 @@
       }
 
       closedEl.classList.add('hidden');
+      pinEl.classList.add('hidden');
       activeEl.classList.remove('hidden');
       callBtn.classList.remove('hidden');
 
@@ -2203,6 +2247,7 @@
                   ${hasAlert ? '● Service / Confirm Needed' : t.active ? '● Active (ON)' : '● Closed (OFF)'} • ${t.seats} Seats${t.openedAt ? ` • ${Math.max(1, Math.floor((Date.now() - t.openedAt) / 60000))}m` : ''}
                 </div>
                 ${t.guestOnlineAt && (Date.now() - t.guestOnlineAt < 600000) ? '<div class="text-[10px] font-bold text-blue-600">📱 Guest Online on Menu</div>' : ''}
+                ${t.active ? `<div class="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-extrabold text-amber-800"><span>🔑 Key: ${t.sessionPin || '1234'}</span><button data-new-pin="${t.id}" type="button" title="Generate New PIN" class="new-pin-btn text-[10px] underline text-orange-700 hover:text-orange-900">New</button></div>` : ''}
                 <div class="text-[11px] text-slate-400">${escHtml(t.zone)}</div>
               </div>
               <!-- Modern Toggle Switch -->
@@ -2848,9 +2893,34 @@
     });
     document.getElementById('btnCloseCartModal').addEventListener('click', () => document.getElementById('cartModal').classList.add('hidden'));
 
+    document.getElementById('btnUnlockTablePin')?.addEventListener('click', () => {
+      const t = getTable(state.currentTableId);
+      const val = (document.getElementById('custPinInput').value || '').trim();
+      const errEl = document.getElementById('custPinErr');
+      if (val && val === String(t.sessionPin || '')) {
+        try { localStorage.setItem('zayka_pin_t' + t.id, val); } catch {}
+        errEl.classList.add('hidden');
+        document.getElementById('custPinInput').value = '';
+        playSfx('order');
+        toast(`${t.name} unlocked! Ab aap order kar sakte hain.`, 'ok');
+        renderCustomer();
+      } else {
+        errEl.classList.remove('hidden');
+        playSfx('click');
+      }
+    });
+    document.getElementById('btnAskWaiterPin')?.addEventListener('click', () => triggerAlarm('🔑 Naya Table PIN Chahiye'));
+
     document.getElementById('btnSendOrder').addEventListener('click', () => {
       if (!state.cart.length) return;
       const t = getTable(state.currentTableId);
+      const savedPin = (() => { try { return localStorage.getItem('zayka_pin_t' + t.id) || ''; } catch { return ''; } })();
+      if (!t.active || (state.config.requireTablePin !== false && savedPin !== String(t.sessionPin || ''))) {
+        document.getElementById('cartModal').classList.add('hidden');
+        toast('Session expire ho gaya! Waiter se naya 4-digit Table PIN daalein.', 'err');
+        renderCustomer();
+        return;
+      }
       const total = state.cart.reduce((s, c) => s + c.price * c.qty, 0);
       const ordId = 'ORD-' + String(Math.floor(100 + Math.random() * 900));
       const newOrd = {
@@ -3089,22 +3159,32 @@
       const name = document.getElementById('newTableName').value.trim() || `Table ${nextId}`;
       const seats = Number(document.getElementById('newTableSeats').value) || 4;
       const zone = document.getElementById('newTableZone').value || 'Main Hall';
-      const newTbl = { id: nextId, name, seats, zone, active: true, openedAt: Date.now(), orders: [] };
+      const newTbl = { id: nextId, name, seats, zone, active: true, openedAt: Date.now(), sessionPin: genPin(), orders: [] };
       state.tables.push(newTbl);
       document.getElementById('newTableName').value = '';
       persistAll(); broadcastEvent({ type: 'TABLE_ADDED', table: newTbl }); playSfx('order'); toast(`${name} added!`, 'ok'); renderAdmin();
     });
 
     document.getElementById('adminTablesGrid').addEventListener('click', (e) => {
+      const np = e.target.closest('.new-pin-btn');
+      if (np) {
+        const t = getTable(np.dataset.newPin);
+        t.sessionPin = genPin();
+        persistAll(); playSfx('pop');
+        broadcastEvent({ type: 'TABLE_TOGGLE', tableId: t.id, active: t.active, sessionPin: t.sessionPin, clearOrders: false });
+        toast(`${t.name} Naya PIN: ${t.sessionPin}`, 'ok');
+        renderAdmin(); return;
+      }
       const tog = e.target.closest('.tog-table-btn');
       if (tog) {
         const t = getTable(tog.dataset.togTable);
         t.active = !t.active;
         t.openedAt = t.active ? Date.now() : null;
-        if (!t.active) t.orders = [];
+        if (t.active) t.sessionPin = genPin();
+        if (!t.active) { t.orders = []; t.billRequest = null; }
         persistAll(); playSfx('pop');
-        broadcastEvent({ type: 'TABLE_TOGGLE', tableId: t.id, active: t.active, clearOrders: !t.active });
-        toast(`${t.name} ${t.active ? 'CHALU (ON)' : 'BAND (OFF)'}`, t.active ? 'ok' : 'info');
+        broadcastEvent({ type: 'TABLE_TOGGLE', tableId: t.id, active: t.active, sessionPin: t.sessionPin, clearOrders: !t.active });
+        toast(`${t.name} ${t.active ? `CHALU (PIN: ${t.sessionPin})` : 'BAND (OFF)'}`, t.active ? 'ok' : 'info');
         renderAdmin(); return;
       }
       const del = e.target.closest('.del-table-btn');
@@ -3570,7 +3650,17 @@
     window.addEventListener('DOMContentLoaded', () => {
       const params = new URLSearchParams(window.location.search);
       const tParam = Number(params.get('table'));
-      if (tParam && state.tables.some(t => t.id === tParam)) state.currentTableId = tParam;
+      const pinParam = params.get('pin');
+      if (tParam > 0) {
+        state.currentTableId = tParam;
+        try { localStorage.setItem('zayka_last_table', String(tParam)); } catch {}
+        if (pinParam) { try { localStorage.setItem('zayka_pin_t' + tParam, pinParam.trim()); } catch {} }
+      } else {
+        try {
+          const lastT = Number(localStorage.getItem('zayka_last_table'));
+          if (lastT > 0 && state.tables.some(t => t.id === lastT)) state.currentTableId = lastT;
+        } catch {}
+      }
       state.cart = loadTableCart(state.currentTableId);
       syncUniversalEverywhere();
       startLiveSyncListener();

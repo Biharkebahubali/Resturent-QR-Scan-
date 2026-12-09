@@ -122,7 +122,7 @@
       <div id="custActiveContent" class="space-y-5">
         <!-- Hero Banner -->
         <section class="relative rounded-3xl overflow-hidden shadow-md min-h-[175px] sm:min-h-[210px] flex items-end bg-gradient-to-br from-amber-600 via-orange-700 to-stone-900">
-          <img id="custHeroImg" src="" alt="Restaurant Cover" class="hidden absolute inset-0 w-full h-full object-cover" />
+          <img id="custHeroImg" src="" alt="" onerror="this.classList.add('hidden')" class="hidden absolute inset-0 w-full h-full object-cover" />
           <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/15"></div>
           <div class="relative z-10 p-5 sm:p-7 w-full text-white space-y-2">
             <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
@@ -958,10 +958,14 @@
         <button id="btnClosePayModal" type="button" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
 
-      <!-- Coupon Input -->
-      <div class="flex gap-2">
-        <input id="payCouponInput" type="text" placeholder="Have a coupon? (e.g. WELCOME10)" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs uppercase font-semibold" />
-        <button id="btnApplyCoupon" type="button" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Apply</button>
+      <!-- Coupon Input & 1-Tap Active Offers -->
+      <div class="space-y-2">
+        <div class="flex gap-2">
+          <input id="payCouponInput" type="text" placeholder="Coupon code daalein (e.g. WELCOME10)" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs uppercase font-semibold" />
+          <button id="btnApplyCoupon" type="button" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Apply</button>
+          <button id="btnRemoveCoupon" type="button" class="hidden px-3 py-2 rounded-xl bg-red-50 text-red-600 text-xs font-bold">Remove</button>
+        </div>
+        <div id="payActiveCouponsRow" class="flex flex-wrap gap-1.5"></div>
       </div>
 
       <!-- Bill Summary -->
@@ -1131,6 +1135,54 @@
     </div>
   </div>
 
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDxacVME1bUSfy8Lfe3QSxIaHQtcOVgkMA",
+      authDomain: "resturent-qr-2.firebaseapp.com",
+      projectId: "resturent-qr-2",
+      storageBucket: "resturent-qr-2.firebasestorage.app",
+      messagingSenderId: "763887710452",
+      appId: "1:763887710452:web:60601743cd7c1f33e96ea1",
+      measurementId: "G-7Q43CG93YP"
+    };
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      try { getAnalytics(app); } catch {}
+      const db = getFirestore(app);
+      const stateDocRef = doc(db, "zayka_qr_os", "restaurant_live_state");
+
+      window.fbCloud = {
+        ready: true,
+        saveState: async (payload, deviceId) => {
+          try {
+            await setDoc(stateDocRef, {
+              ...payload,
+              updatedBy: deviceId,
+              updatedAt: Date.now()
+            }, { merge: true });
+          } catch (err) {
+            console.warn("Firebase save skipped (check Firestore rules):", err?.message || err);
+          }
+        },
+        listenState: (onRemoteData) => {
+          return onSnapshot(stateDocRef, (snap) => {
+            if (snap.exists()) onRemoteData(snap.data());
+          }, (err) => {
+            console.warn("Firebase listen skipped:", err?.message || err);
+          });
+        }
+      };
+      window.dispatchEvent(new Event("fbCloudReady"));
+    } catch (e) {
+      console.warn("Firebase init warning:", e);
+    }
+  </script>
+
   <script>
     // =========================================================================
     // 1. DEVELOPER-ONLY PAYMENT GATEWAY CONFIG (ADMIN PANEL SE HIDDEN!)
@@ -1154,7 +1206,7 @@
     const DEFAULT_RESTAURANT_CONFIG = {
       name: 'Zayka Heritage Kitchen',
       tagline: 'Authentic North Indian & Cafe • Freshly Crafted',
-      phone: '+91 98765 43210',
+      phone: '+919117909387',
       address: 'Shop 14, Boring Road Crossing, Patna, Bihar 800001',
       rating: '4.9',
       gstin: '10AABCZ8842K1Z9',
@@ -1165,9 +1217,9 @@
       isOpen: true,
       logoUrl: '',
       logoCrop: { zoom: 1, x: 50, y: 50, rotate: 0 },
-      heroUrl: '',
+      heroUrl: 'https://images.unsplash.com/photo-1783125386389-8f90500d8bdc?auto=format&fit=crop&w=1400&q=80',
       heroCrop: { zoom: 1, x: 50, y: 50, rotate: 0 },
-      upiId: 'zaykaheritage@okaxis',
+      upiId: 'code-breakerkumar@fam',
       customQrUrl: '',
       qrCrop: { zoom: 1, x: 50, y: 50, rotate: 0 },
       acceptCash: true,
@@ -1192,16 +1244,16 @@
     ];
 
     const DEFAULT_MENU = [
-      { id: 'd1', name: 'Smoky Paneer Tikka', nameHi: 'स्मोकी पनीर टिक्का', category: 'Starters', price: 249, veg: true, jain: true, bestseller: true, prep: 12, inStock: true, emoji: '🍢', grad: 'from-orange-500 to-amber-500', desc: 'Char-grilled soft paneer cubes with bell peppers & mint chutney.', imgUrl: '', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
-      { id: 'd2', name: 'Royal Hyderabadi Dum Biryani', nameHi: 'रॉयल हैदराबादी दम बिरयानी', category: 'Biryani & Mains', price: 329, veg: false, jain: false, bestseller: true, prep: 18, inStock: true, emoji: '🍲', grad: 'from-amber-600 to-red-600', desc: 'Slow-cooked saffron basmati handi biryani served with cooling raita.', imgUrl: '', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
-      { id: 'd3', name: 'Crispy Paneer Cheese Burger', nameHi: 'क्रिस्पी पनीर चीज़ बर्गर', category: 'Cafe & Burgers', price: 179, veg: true, jain: false, bestseller: true, prep: 10, inStock: true, emoji: '🍔', grad: 'from-yellow-500 to-orange-500', desc: 'Crunchy spiced paneer patty with melted cheddar & peri-peri fries.', imgUrl: '', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
-      { id: 'd4', name: 'Hazelnut Cold Coffee', nameHi: 'हेज़लनट कोल्ड कॉफी', category: 'Drinks', price: 139, veg: true, jain: true, bestseller: true, prep: 6, inStock: true, emoji: '🧋', grad: 'from-amber-800 to-amber-600', desc: 'Thick frothy cafe-style iced espresso with hazelnut & whipped cream.', imgUrl: '', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
-      { id: 'd5', name: 'Sizzling Walnut Brownie', nameHi: 'सिज़लिंग वॉलनट ब्राउनी', category: 'Desserts', price: 189, veg: true, jain: true, bestseller: false, prep: 8, inStock: true, emoji: '🍫', grad: 'from-stone-800 to-amber-900', desc: 'Hot walnut chocolate brownie with melting vanilla ice cream & fudge.', imgUrl: '', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
-      { id: 'd6', name: 'Grand Tandoori Platter', nameHi: 'ग्रैंड तंदूरी प्लैटर', category: 'Starters', price: 499, veg: false, jain: false, bestseller: true, prep: 20, inStock: true, emoji: '🍗', grad: 'from-red-600 to-orange-600', desc: 'Assorted sizzling tandoori kebabs, tikkas & garlic naan platter.', imgUrl: '', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
-      { id: 'd7', name: 'Veg Dum Handi Biryani', nameHi: 'वेज दम हांडी बिरयानी', category: 'Biryani & Mains', price: 249, veg: true, jain: true, bestseller: false, prep: 15, inStock: true, emoji: '🍛', grad: 'from-emerald-600 to-teal-600', desc: 'Aromatic vegetable saffron rice cooked in sealed handi with raita.', imgUrl: '', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
-      { id: 'd8', name: 'Peri-Peri Paneer Roll', nameHi: 'पेरी-पेरी पनीर रोल', category: 'Cafe & Burgers', price: 159, veg: true, jain: false, bestseller: false, prep: 10, inStock: true, emoji: '🌯', grad: 'from-orange-600 to-rose-500', desc: 'Smoky grilled paneer wrapped in flaky paratha with mint mayo.', imgUrl: '', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
-      { id: 'd9', name: 'Classic Iced Mocha', nameHi: 'क्लासिक आइस्ड मोका', category: 'Drinks', price: 149, veg: true, jain: true, bestseller: false, prep: 6, inStock: true, emoji: '☕', grad: 'from-amber-900 to-stone-700', desc: 'Rich dark chocolate blended with chilled espresso and frothy milk.', imgUrl: '', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
-      { id: 'd10', name: 'Hot Fudge Sundae Bowl', nameHi: 'हॉट फज संडे बाउल', category: 'Desserts', price: 169, veg: true, jain: true, bestseller: true, prep: 7, inStock: true, emoji: '🍨', grad: 'from-pink-600 to-rose-500', desc: 'Warm chocolate brownie chunks topped with vanilla scoop & nuts.', imgUrl: '', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } }
+      { id: 'd1', name: 'Smoky Paneer Tikka', nameHi: 'स्मोकी पनीर टिक्का', category: 'Starters', price: 249, veg: true, jain: true, bestseller: true, prep: 12, inStock: true, emoji: '🍢', grad: 'from-orange-500 to-amber-500', desc: 'Char-grilled soft paneer cubes with bell peppers & mint chutney.', imgUrl: 'https://images.unsplash.com/photo-1559561723-d54e370947c7?auto=format&fit=crop&w=800&q=80', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
+      { id: 'd2', name: 'Royal Hyderabadi Dum Biryani', nameHi: 'रॉयल हैदराबादी दम बिरयानी', category: 'Biryani & Mains', price: 329, veg: false, jain: false, bestseller: true, prep: 18, inStock: true, emoji: '🍲', grad: 'from-amber-600 to-red-600', desc: 'Slow-cooked saffron basmati handi biryani served with cooling raita.', imgUrl: 'https://images.unsplash.com/photo-1782541370275-6761522e39d1?auto=format&fit=crop&w=800&q=80', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
+      { id: 'd3', name: 'Crispy Paneer Cheese Burger', nameHi: 'क्रिस्पी पनीर चीज़ बर्गर', category: 'Cafe & Burgers', price: 179, veg: true, jain: false, bestseller: true, prep: 10, inStock: true, emoji: '🍔', grad: 'from-yellow-500 to-orange-500', desc: 'Crunchy spiced paneer patty with melted cheddar & peri-peri fries.', imgUrl: 'https://images.unsplash.com/photo-1502998070258-dc1338445ac2?auto=format&fit=crop&w=800&q=80', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
+      { id: 'd4', name: 'Hazelnut Cold Coffee', nameHi: 'हेज़लनट कोल्ड कॉफी', category: 'Drinks', price: 139, veg: true, jain: true, bestseller: true, prep: 6, inStock: true, emoji: '🧋', grad: 'from-amber-800 to-amber-600', desc: 'Thick frothy cafe-style iced espresso with hazelnut & whipped cream.', imgUrl: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=800&q=80', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
+      { id: 'd5', name: 'Sizzling Walnut Brownie', nameHi: 'सिज़लिंग वॉलनट ब्राउनी', category: 'Desserts', price: 189, veg: true, jain: true, bestseller: false, prep: 8, inStock: true, emoji: '🍫', grad: 'from-stone-800 to-amber-900', desc: 'Hot walnut chocolate brownie with melting vanilla ice cream & fudge.', imgUrl: 'https://images.unsplash.com/photo-1642453031286-8991becafe19?auto=format&fit=crop&w=800&q=80', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
+      { id: 'd6', name: 'Grand Tandoori Platter', nameHi: 'ग्रैंड तंदूरी प्लैटर', category: 'Starters', price: 499, veg: false, jain: false, bestseller: true, prep: 20, inStock: true, emoji: '🍗', grad: 'from-red-600 to-orange-600', desc: 'Assorted sizzling tandoori kebabs, tikkas & garlic naan platter.', imgUrl: 'https://images.unsplash.com/photo-1617692855027-33b14f061079?auto=format&fit=crop&w=800&q=80', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
+      { id: 'd7', name: 'Veg Dum Handi Biryani', nameHi: 'वेज दम हांडी बिरयानी', category: 'Biryani & Mains', price: 249, veg: true, jain: true, bestseller: false, prep: 15, inStock: true, emoji: '🍛', grad: 'from-emerald-600 to-teal-600', desc: 'Aromatic vegetable saffron rice cooked in sealed handi with raita.', imgUrl: 'https://images.unsplash.com/photo-1788538397153-2d657cd6ca00?auto=format&fit=crop&w=800&q=80', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
+      { id: 'd8', name: 'Peri-Peri Paneer Roll', nameHi: 'पेरी-पेरी पनीर रोल', category: 'Cafe & Burgers', price: 159, veg: true, jain: false, bestseller: false, prep: 10, inStock: true, emoji: '🌯', grad: 'from-orange-600 to-rose-500', desc: 'Smoky grilled paneer wrapped in flaky paratha with mint mayo.', imgUrl: 'https://images.unsplash.com/photo-1662116765994-1e4200c43589?auto=format&fit=crop&w=800&q=80', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
+      { id: 'd9', name: 'Classic Iced Mocha', nameHi: 'क्लासिक आइस्ड मोका', category: 'Drinks', price: 149, veg: true, jain: true, bestseller: false, prep: 6, inStock: true, emoji: '☕', grad: 'from-amber-900 to-stone-700', desc: 'Rich dark chocolate blended with chilled espresso and frothy milk.', imgUrl: 'https://images.unsplash.com/photo-1507807837335-4c6bda7fc803?auto=format&fit=crop&w=800&q=80', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } },
+      { id: 'd10', name: 'Hot Fudge Sundae Bowl', nameHi: 'हॉट फज संडे बाउल', category: 'Desserts', price: 169, veg: true, jain: true, bestseller: true, prep: 7, inStock: true, emoji: '🍨', grad: 'from-pink-600 to-rose-500', desc: 'Warm chocolate brownie chunks topped with vanilla scoop & nuts.', imgUrl: 'https://images.unsplash.com/photo-1657225953401-5f95007fc8e0?auto=format&fit=crop&w=800&q=80', crop: { zoom: 1, x: 50, y: 50, rotate: 0 } }
     ];
 
     const BRAND_COLORS = {
@@ -1257,6 +1309,13 @@
       feedbacks: Array.isArray(saved?.feedbacks) ? saved.feedbacks : [],
       waitlist: Array.isArray(saved?.waitlist) ? saved.waitlist : []
     };
+    if (!state.config.heroUrl) state.config.heroUrl = DEFAULT_RESTAURANT_CONFIG.heroUrl;
+    state.menu.forEach(d => {
+      if (!d.imgUrl) {
+        const def = DEFAULT_MENU.find(x => x.id === d.id);
+        if (def && def.imgUrl) d.imgUrl = def.imgUrl;
+      }
+    });
 
     function persistCart() {
       try { localStorage.setItem(`zayka_cart_t${state.currentTableId}`, JSON.stringify(state.cart)); } catch (e) {}
@@ -1267,13 +1326,24 @@
         return Array.isArray(c) ? c : [];
       } catch { return []; }
     }
-    function persistAll() {
+    let fbSaveTimer = null;
+    function getSerializableState() {
+      return {
+        config: state.config, tables: state.tables, menu: state.menu,
+        alarms: state.alarms, history: state.history, feedbacks: state.feedbacks, waitlist: state.waitlist
+      };
+    }
+    function persistAll(skipCloud = false) {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          config: state.config, tables: state.tables, menu: state.menu,
-          alarms: state.alarms, history: state.history, feedbacks: state.feedbacks, waitlist: state.waitlist
-        }));
+        const snapshot = getSerializableState();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
         persistCart();
+        if (!skipCloud && window.fbCloud?.ready) {
+          clearTimeout(fbSaveTimer);
+          fbSaveTimer = setTimeout(() => {
+            window.fbCloud.saveState(snapshot, DEVICE_ID);
+          }, 180);
+        }
       } catch (e) {}
     }
 
@@ -1504,7 +1574,48 @@
       }
     }
 
+    let fbListenerAttached = false;
+    function attachFirebaseSync() {
+      if (fbListenerAttached || !window.fbCloud?.ready) return;
+      fbListenerAttached = true;
+      window.fbCloud.listenState((data) => {
+        if (!data || data.updatedBy === DEVICE_ID) return;
+        const prevPendingIds = new Set(state.tables.flatMap(t => (t.orders || []).filter(o => o.stage === 'pending').map(o => o.id)));
+        const prevAlarmIds = new Set(state.alarms.map(a => a.id));
+
+        if (data.config) Object.assign(state.config, data.config);
+        if (Array.isArray(data.tables)) state.tables = data.tables;
+        if (Array.isArray(data.menu)) state.menu = data.menu;
+        if (Array.isArray(data.alarms)) state.alarms = data.alarms;
+        if (Array.isArray(data.history)) state.history = data.history;
+        if (Array.isArray(data.feedbacks)) state.feedbacks = data.feedbacks;
+        if (Array.isArray(data.waitlist)) state.waitlist = data.waitlist;
+
+        persistAll(true);
+        updateSyncBadge(true);
+
+        if (state.route === 'admin') {
+          const newOrder = state.tables.flatMap(t => (t.orders || []).map(o => ({ ...o, tName: t.name }))).find(o => o.stage === 'pending' && !prevPendingIds.has(o.id));
+          const newAlarm = state.alarms.find(a => !prevAlarmIds.has(a.id));
+          if (newOrder) {
+            playSfx('alarm');
+            toast(`🔔 New Order: ${newOrder.tName} (₹${newOrder.total})`, 'ok');
+            sendBrowserAlert(`New Order — ${newOrder.tName}`, `${(newOrder.items || []).map(i => i.qty + 'x ' + i.name).join(', ')}`);
+          } else if (newAlarm) {
+            playSfx('alarm');
+            toast(`🚨 ${newAlarm.tableName}: ${newAlarm.reason}`, 'err');
+            sendBrowserAlert(`Waiter Call — ${newAlarm.tableName}`, newAlarm.reason);
+          }
+          renderAdmin();
+        } else {
+          renderCustomer();
+        }
+      });
+    }
+    window.addEventListener('fbCloudReady', attachFirebaseSync);
+
     function startLiveSyncListener() {
+      attachFirebaseSync();
       if (localBc) {
         localBc.onmessage = (e) => applyIncomingEvent(e.data);
       }
@@ -1757,8 +1868,16 @@
     function calcBillTotals() {
       const sub = tableBillSum(state.currentTableId);
       let discount = 0;
-      if (state.appliedCoupon && sub >= (Number(state.appliedCoupon.minBill) || 0)) {
-        discount = Math.round(sub * ((Number(state.appliedCoupon.pct) || 0) / 100));
+      if (state.appliedCoupon) {
+        const liveCpn = (state.config.coupons || []).find(c => c.active && c.code.toUpperCase() === state.appliedCoupon.code.toUpperCase());
+        if (!liveCpn) {
+          state.appliedCoupon = null;
+        } else {
+          state.appliedCoupon = liveCpn;
+          if (sub >= (Number(liveCpn.minBill) || 0)) {
+            discount = Math.round(sub * ((Number(liveCpn.pct) || 0) / 100));
+          }
+        }
       }
       const taxable = Math.max(0, sub - discount);
       const rate = Number(state.config.gstRate) || 0;
@@ -2335,6 +2454,16 @@
       const { sub, discount, gst, rate, grand } = calcBillTotals();
       document.getElementById('paySub').textContent = `₹${sub}`;
       document.getElementById('payDiscountRow').classList.toggle('hidden', discount <= 0);
+      const rmBtn = document.getElementById('btnRemoveCoupon');
+      if (rmBtn) rmBtn.classList.toggle('hidden', !state.appliedCoupon);
+      const chipsWrap = document.getElementById('payActiveCouponsRow');
+      if (chipsWrap) {
+        const activeCpns = (state.config.coupons || []).filter(c => c.active);
+        chipsWrap.innerHTML = activeCpns.map(c => {
+          const isSel = state.appliedCoupon && state.appliedCoupon.id === c.id;
+          return `<button type="button" data-quick-cpn="${c.code}" class="quick-cpn-btn px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${isSel ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100'}">${c.code} • ${c.pct}% OFF${c.minBill ? ` (Min ₹${c.minBill})` : ''}</button>`;
+        }).join('');
+      }
       document.getElementById('payDiscountAmt').textContent = `-₹${discount}`;
       document.getElementById('payGstPctLabel').textContent = rate;
       document.getElementById('payGst').textContent = `₹${gst}`;
@@ -2748,13 +2877,28 @@
     });
     document.getElementById('btnSplitDec').addEventListener('click', () => { state.splitCount = Math.max(1, state.splitCount - 1); renderPayModal(); });
     document.getElementById('btnSplitInc').addEventListener('click', () => { state.splitCount = Math.min(20, state.splitCount + 1); renderPayModal(); });
-    document.getElementById('btnApplyCoupon').addEventListener('click', () => {
-      const code = document.getElementById('payCouponInput').value.trim().toUpperCase();
+    function applyCouponCode(rawCode) {
+      const code = (rawCode || '').trim().toUpperCase();
       const found = (state.config.coupons || []).find(c => c.active && c.code.toUpperCase() === code);
       const sub = tableBillSum(state.currentTableId);
-      if (!found) { toast('Invalid ya expired coupon code!', 'err'); return; }
+      if (!found) { toast('Ye coupon band hai ya invalid hai!', 'err'); return; }
       if (sub < (Number(found.minBill) || 0)) { toast(`Minimum bill ₹${found.minBill} chahiye is code ke liye.`, 'err'); return; }
-      state.appliedCoupon = found; playSfx('pop'); toast(`${found.code} applied (${found.pct}% OFF)!`, 'ok'); renderPayModal();
+      state.appliedCoupon = found;
+      document.getElementById('payCouponInput').value = found.code;
+      playSfx('pop'); toast(`${found.code} applied (${found.pct}% OFF)!`, 'ok'); renderPayModal();
+    }
+    document.getElementById('btnApplyCoupon').addEventListener('click', () => {
+      applyCouponCode(document.getElementById('payCouponInput').value);
+    });
+    document.getElementById('btnRemoveCoupon')?.addEventListener('click', () => {
+      state.appliedCoupon = null;
+      document.getElementById('payCouponInput').value = '';
+      renderPayModal();
+      toast('Coupon hata diya gaya.', 'info');
+    });
+    document.getElementById('payActiveCouponsRow')?.addEventListener('click', (e) => {
+      const b = e.target.closest('.quick-cpn-btn');
+      if (b) applyCouponCode(b.dataset.quickCpn);
     });
 
     document.getElementById('btnConfirmPay').addEventListener('click', () => {
@@ -3169,7 +3313,7 @@
       persistAll(); broadcastEvent({ type: 'DISH_UPSERT', dish: { ...d, imgUrl: (d.imgUrl||'').startsWith('data:') ? '' : d.imgUrl } }); closeEditDish(); playSfx('order'); toast(`${d.name} updated!`, 'ok'); renderAdmin();
     });
 
-    // COUPONS & OFFER BANNER
+    // COUPONS & OFFER BANNER (LIVE SYNCED TO ALL PHONES!)
     document.getElementById('btnAddCoupon').addEventListener('click', () => {
       const code = document.getElementById('newCouponCode').value.trim().toUpperCase();
       const pct = Math.min(80, Math.max(1, Number(document.getElementById('newCouponPct').value) || 0));
@@ -3178,13 +3322,30 @@
       if (!Array.isArray(state.config.coupons)) state.config.coupons = [];
       state.config.coupons.unshift({ id: 'cp' + Date.now(), code, pct, minBill, active: true });
       ['newCouponCode', 'newCouponPct', 'newCouponMin'].forEach(id => { document.getElementById(id).value = ''; });
-      persistAll(); playSfx('order'); toast(`Coupon ${code} created!`, 'ok'); renderAdmin();
+      persistAll();
+      broadcastEvent({ type: 'SHOP_CONFIG_UPDATED', patch: { coupons: state.config.coupons } });
+      playSfx('order'); toast(`Coupon ${code} created & live!`, 'ok'); renderAdmin();
     });
     document.getElementById('adminCouponsList').addEventListener('click', (e) => {
       const tb = e.target.closest('.tog-cpn-btn');
-      if (tb) { const c = state.config.coupons.find(x => x.id === tb.dataset.togCpn); if (c) { c.active = !c.active; persistAll(); renderAdmin(); } return; }
+      if (tb) {
+        const c = state.config.coupons.find(x => x.id === tb.dataset.togCpn);
+        if (c) {
+          c.active = !c.active;
+          persistAll();
+          broadcastEvent({ type: 'SHOP_CONFIG_UPDATED', patch: { coupons: state.config.coupons } });
+          toast(`Coupon ${c.code} ${c.active ? 'ON (Active)' : 'OFF (Disabled)'}`, c.active ? 'ok' : 'info');
+          renderAdmin();
+        }
+        return;
+      }
       const db = e.target.closest('.del-cpn-btn');
-      if (db) { state.config.coupons = state.config.coupons.filter(x => x.id !== db.dataset.delCpn); persistAll(); toast('Coupon removed.', 'info'); renderAdmin(); }
+      if (db) {
+        state.config.coupons = state.config.coupons.filter(x => x.id !== db.dataset.delCpn);
+        persistAll();
+        broadcastEvent({ type: 'SHOP_CONFIG_UPDATED', patch: { coupons: state.config.coupons } });
+        toast('Coupon removed.', 'info'); renderAdmin();
+      }
     });
     document.getElementById('btnSaveOfferBanner').addEventListener('click', () => {
       state.config.customOfferText = document.getElementById('cfgOfferText').value.trim();
